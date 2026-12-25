@@ -1,0 +1,199 @@
+package storage
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/shejby/hex/internal/healthimport"
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/001_initial.sql
+var initialMigration string
+
+type Store struct {
+	db         *sql.DB
+	archiveDir string
+}
+
+type ImportResult struct {
+	ID           int64  `json:"id"`
+	SHA256       string `json:"sha256"`
+	Duplicate    bool   `json:"duplicate"`
+	WorkoutCount int    `json:"workout_count"`
+}
+
+func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) {
+	if databasePath == "" || archiveDir == "" {
+		return nil, errors.New("database and archive paths are required")
+	}
+	if err := os.MkdirAll(filepath.Dir(databasePath), 0700); err != nil {
+		return nil, fmt.Errorf("create database directory: %w", err)
+	}
+	if err := os.MkdirAll(archiveDir, 0700); err != nil {
+		return nil, fmt.Errorf("create archive directory: %w", err)
+	}
+
+	db, err := sql.Open("sqlite", databasePath)
+	if err != nil {
+		return nil, fmt.Errorf("open SQLite database: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+
+	s := &Store{db: db, archiveDir: archiveDir}
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("connect to SQLite: %w", err)
+	}
+	if err := os.Chmod(databasePath, 0600); err != nil && !errors.Is(err, os.ErrNotExist) {
+		db.Close()
+		return nil, fmt.Errorf("secure database file: %w", err)
+	}
+	for _, pragma := range []string{"PRAGMA foreign_keys = ON", "PRAGMA journal_mode = WAL", "PRAGMA busy_timeout = 5000"} {
+		if _, err := db.ExecContext(ctx, pragma); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("configure SQLite: %w", err)
+		}
+	}
+	if err := s.migrate(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) migrate(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL
+	)`); err != nil {
+		return fmt.Errorf("create migration table: %w", err)
+	}
+	var applied bool
+	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 1)").Scan(&applied); err != nil {
+		return fmt.Errorf("check schema version: %w", err)
+	}
+	if applied {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin schema migration: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, initialMigration); err != nil {
+		return fmt.Errorf("apply initial schema: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES(1, ?)", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("record schema migration: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit schema migration: %w", err)
+	}
+	return nil
+}
+
+// Import archives exact source bytes and indexes supported workouts in one transaction.
+// Identical source documents are recognized by SHA-256 and are not processed twice.
+func (s *Store) Import(ctx context.Context, doc healthimport.Document) (ImportResult, error) {
+	if len(doc.Raw) == 0 {
+		return ImportResult{}, errors.New("source document bytes are required")
+	}
+	sum := sha256.Sum256(doc.Raw)
+	digest := hex.EncodeToString(sum[:])
+	archivePath := filepath.Join(s.archiveDir, digest[:2], digest+".json")
+	if err := writePrivateFile(archivePath, doc.Raw); err != nil {
+		return ImportResult{}, fmt.Errorf("preserve source document: %w", err)
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ImportResult{}, fmt.Errorf("begin import transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var existingID int64
+	err = tx.QueryRowContext(ctx, "SELECT id FROM imports WHERE sha256 = ?", digest).Scan(&existingID)
+	if err == nil {
+		return ImportResult{ID: existingID, SHA256: digest, Duplicate: true, WorkoutCount: len(doc.Workouts)}, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return ImportResult{}, fmt.Errorf("check duplicate import: %w", err)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	result, err := tx.ExecContext(ctx, `INSERT INTO imports(sha256, export_date, range_start, range_end, workout_count, imported_at)
+		VALUES(?, ?, ?, ?, ?, ?)`, digest, doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, len(doc.Workouts), now)
+	if err != nil {
+		return ImportResult{}, fmt.Errorf("record import: %w", err)
+	}
+	importID, err := result.LastInsertId()
+	if err != nil {
+		return ImportResult{}, fmt.Errorf("read import ID: %w", err)
+	}
+	for _, workout := range doc.Workouts {
+		payload, err := json.Marshal(workout)
+		if err != nil {
+			return ImportResult{}, fmt.Errorf("encode workout: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO workouts(source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id)
+			VALUES(?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(source_name, source_workout_id) DO UPDATE SET
+			workout_type=excluded.workout_type, start_date=excluded.start_date,
+			end_date=excluded.end_date, payload_json=excluded.payload_json`,
+			workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
+		if err != nil {
+			return ImportResult{}, fmt.Errorf("store workout: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return ImportResult{}, fmt.Errorf("commit import: %w", err)
+	}
+	return ImportResult{ID: importID, SHA256: digest, WorkoutCount: len(doc.Workouts)}, nil
+}
+
+func writePrivateFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".hex-import-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err := f.Chmod(0600); err != nil {
+		f.Close()
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}

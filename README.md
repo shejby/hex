@@ -27,7 +27,7 @@ These are initial design choices, not a promise to add every component immediate
 
 ## Status
 
-The Go service skeleton and first HealthExport import decoder are in place. The decoder validates the full-export envelope and workout time bounds; persistence, import APIs, and the UI are still to come.
+The Go service, HealthExport decoder, and first SQLite-backed persistence layer are in place. The store preserves exact source documents in a private SHA-256-addressed archive and records import metadata and workout records. The HTTP import endpoint, read APIs, and UI are still to come.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
