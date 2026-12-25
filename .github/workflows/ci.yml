@@ -32,6 +32,9 @@ jobs:
             exit 1
           fi
 
+      - name: Test installer helpers
+        run: bash tests/installer_test.sh
+
       - name: Test
         run: go test -race ./...
 

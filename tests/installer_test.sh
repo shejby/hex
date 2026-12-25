@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# Load the actual helper functions from the single-file installer without
+# executing its package installation or systemd deployment steps.
+awk '/^hex_extract_release\(\)/ { capture=1 } /^log\(\)/ { exit } capture { print }' \
+  "$ROOT/install.sh" > "$TMP/installer-functions.sh"
+source "$TMP/installer-functions.sh"
+
+# Permanent safety invariant: installer rollback must never uninstall the unit.
+if grep -Eq 'rm[[:space:]].*SERVICE_FILE|systemctl[[:space:]]+disable[[:space:]]+hex\.service' "$ROOT/install.sh"; then
+  printf 'FAIL: installer must never remove or disable hex.service\n' >&2
+  exit 1
+fi
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+hex_is_upgrade 1 1 || fail "existing binary and unit should be treated as an upgrade"
+if hex_is_upgrade 0 0; then fail "fresh install must not be treated as an upgrade"; fi
+if hex_is_upgrade 1 0; then fail "missing previous unit must not trigger upgrade rollback"; fi
+if hex_is_upgrade 0 1; then fail "missing previous binary must not trigger upgrade rollback"; fi
+pass "only roll back when both previous binary and unit exist"
+
+# Simulate a service that needs a few seconds to bind its health endpoint.
+health_calls=0
+curl() {
+  health_calls=$((health_calls + 1))
+  (( health_calls >= 3 ))
+}
+sleep() { :; }
+hex_wait_for_health "http://127.0.0.1:8080/healthz" 5 || fail "health check should retry until ready"
+[[ "$health_calls" -eq 3 ]] || fail "health check retry count"
+pass "retry health endpoint while service starts"
+
+curl() { return 1; }
+if hex_wait_for_health "http://127.0.0.1:8080/healthz" 3; then
+  fail "health check should fail after exhausting retries"
+fi
+pass "fail health check after retry limit"
+
+mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
+printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
+printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"
+chmod 0755 "$TMP/source/hex"
+
+tar -czf "$TMP/root.tar.gz" -C "$TMP/source" hex hex.service
+hex_extract_release "$TMP/root.tar.gz" "$TMP/extracted-root"
+[[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "root-level archive extraction"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "root-level binary contents"
+pass "extract root-level release archive"
+
+mkdir -p "$TMP/prefix/package"
+cp "$TMP/source/hex" "$TMP/prefix/package/hex"
+cp "$TMP/source/hex.service" "$TMP/prefix/package/hex.service"
+tar -czf "$TMP/prefix.tar.gz" -C "$TMP/prefix" package
+hex_extract_release "$TMP/prefix.tar.gz" "$TMP/extracted-prefix"
+[[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "prefixed archive extraction"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "prefixed binary contents"
+pass "extract prefixed release archive"
+
+printf 'not a valid release archive\n' > "$TMP/invalid.tar.gz"
+if hex_extract_release "$TMP/invalid.tar.gz" "$TMP/invalid-out" 2>/dev/null; then
+  fail "reject archive without required files"
+fi
+pass "reject malformed archive"
+
+hex_install_binary "$TMP/source/hex" "$TMP/bin/hex"
+[[ -x "$TMP/bin/hex" && -s "$TMP/bin/hex" ]] || fail "installed binary executable"
+cmp -s "$TMP/source/hex" "$TMP/bin/hex" || fail "installed binary differs from source"
+pass "install and verify binary"
+
+printf 'previous synthetic binary\n' > "$TMP/previous"
+hex_restore_binary "$TMP/bin/hex" "$TMP/previous" 1
+cmp -s "$TMP/previous" "$TMP/bin/hex" || fail "restore previous binary"
+pass "restore previous binary after failed upgrade"
+
+hex_install_binary "$TMP/source/hex" "$TMP/bin/hex"
+hex_restore_binary "$TMP/bin/hex" "" 0
+cmp -s "$TMP/source/hex" "$TMP/bin/hex" || fail "first-install binary should be retained"
+pass "preserve first-install binary for diagnostics after failure"
+
+printf '\nAll installer tests passed.\n'

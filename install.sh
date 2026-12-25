@@ -17,6 +17,126 @@ BACKUP_SERVICE=""
 SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
+IS_UPGRADE=0
+
+# Self-contained installer helpers: this script has no companion-file dependency.
+hex_extract_release() {
+  local archive="$1"
+  local destination="$2"
+  local tmp binary_list service_list
+  local -a binary_paths service_paths
+
+  tmp="$(mktemp -d)"
+  binary_list="$tmp/binary-paths.txt"
+  service_list="$tmp/service-paths.txt"
+  install -d -m 0700 "$destination"
+
+  tar -tzf "$archive" | awk '
+    { count=split($0, parts, "/"); if (parts[count] == "hex") print $0 }
+  ' > "$binary_list"
+  tar -tzf "$archive" | awk '
+    { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
+  ' > "$service_list"
+
+  mapfile -t binary_paths < "$binary_list"
+  mapfile -t service_paths < "$service_list"
+  if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 )); then
+    rm -rf "$tmp"
+    printf 'Release archive must contain exactly one HEX binary and one systemd unit.\n' >&2
+    return 1
+  fi
+
+  HEX_EXTRACTED_BINARY_ENTRY="${binary_paths[0]}"
+  HEX_EXTRACTED_SERVICE_ENTRY="${service_paths[0]}"
+  for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; do
+    case "$entry" in
+      /*|..|../*|*/..|*/../*)
+        rm -rf "$tmp"
+        printf 'Release archive contains an unsafe path.\n' >&2
+        return 1
+        ;;
+    esac
+  done
+
+  if ! tar -xzf "$archive" -C "$destination" -- "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+  rm -rf "$tmp"
+
+  HEX_EXTRACTED_BINARY="$destination/$HEX_EXTRACTED_BINARY_ENTRY"
+  HEX_EXTRACTED_SERVICE="$destination/$HEX_EXTRACTED_SERVICE_ENTRY"
+  [[ -f "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_BINARY" ]] || {
+    printf 'Extracted HEX binary is missing or empty.\n' >&2
+    return 1
+  }
+  [[ -f "$HEX_EXTRACTED_SERVICE" && -s "$HEX_EXTRACTED_SERVICE" ]] || {
+    printf 'Extracted HEX systemd unit is missing or empty.\n' >&2
+    return 1
+  }
+  chmod 0755 "$HEX_EXTRACTED_BINARY"
+}
+
+hex_install_binary() {
+  local source="$1"
+  local destination="$2"
+    local temporary="${destination}.new.${BASHPID}"
+
+  [[ -f "$source" && -s "$source" ]] || {
+    printf 'Source binary is missing or empty: %s\n' "$source" >&2
+    return 1
+  }
+  install -m 0755 "$source" "$temporary"
+  if [[ ! -s "$temporary" || ! -x "$temporary" ]] || ! cmp -s "$source" "$temporary"; then
+    rm -f "$temporary"
+    printf 'Staged HEX binary failed verification.\n' >&2
+    return 1
+  fi
+  mv -f "$temporary" "$destination"
+  if [[ ! -s "$destination" || ! -x "$destination" ]] || ! cmp -s "$source" "$destination"; then
+    printf 'Installed HEX binary failed verification: %s\n' "$destination" >&2
+    return 1
+  fi
+}
+
+hex_is_upgrade() {
+  [[ "$1" == "1" && "$2" == "1" ]]
+}
+
+hex_wait_for_health() {
+  local url="$1"
+  local attempts="${2:-20}"
+  local attempt
+
+  for (( attempt=1; attempt<=attempts; attempt++ )); do
+    if curl --fail --silent --show-error --max-time 2 "$url" -o /dev/null 2>/dev/null; then
+      return 0
+    fi
+    if (( attempt < attempts )); then
+      sleep 1
+    fi
+  done
+  return 1
+}
+
+hex_restore_binary() {
+  local destination="$1"
+  local backup="$2"
+  local had_previous="$3"
+
+  if [[ "$had_previous" == "1" ]]; then
+    [[ -f "$backup" ]] || {
+      printf 'Previous HEX binary backup is missing: %s\n' "$backup" >&2
+      return 1
+    }
+    install -m 0755 "$backup" "$destination"
+    [[ -s "$destination" && -x "$destination" ]] && cmp -s "$backup" "$destination"
+  else
+    # Keep a first-install binary in place after failure for diagnosis/retry.
+    [[ -f "$destination" ]] && printf 'Preserving newly installed binary for diagnosis: %s\n' "$destination" >&2
+  fi
+}
+
 
 log() { printf '[hex-install] %s\n' "$*"; }
 die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -24,25 +144,30 @@ die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
 on_exit() {
   local status=$?
   if (( status != 0 )); then
-    log "Installation failed; attempting to restore the previous installation."
-    if (( HAD_BINARY )) && [[ -f "$BACKUP_BINARY" ]]; then
-      install -o root -g root -m 0755 "$BACKUP_BINARY" "$BIN_DIR/hex"
-    elif [[ -f "$BIN_DIR/hex" ]]; then
-      rm -f "$BIN_DIR/hex"
-    fi
-    if (( HAD_SERVICE )) && [[ -f "$BACKUP_SERVICE" ]]; then
+    if (( IS_UPGRADE )); then
+      log "Upgrade failed; restoring the previous installation."
+      if ! hex_restore_binary "$BIN_DIR/hex" "$BACKUP_BINARY" 1; then
+        log "WARNING: could not restore the previous binary; inspect $BIN_DIR/hex and $BACKUP_BINARY"
+      fi
       install -o root -g root -m 0644 "$BACKUP_SERVICE" "$SERVICE_FILE"
-    elif [[ -f "$SERVICE_FILE" ]]; then
-      rm -f "$SERVICE_FILE"
-    fi
-    systemctl daemon-reload || true
-    if (( SERVICE_WAS_ACTIVE )); then
-      systemctl restart hex.service || true
+      systemctl daemon-reload || true
+      if (( SERVICE_WAS_ACTIVE )); then
+        systemctl restart hex.service || true
+      else
+        systemctl stop hex.service >/dev/null 2>&1 || true
+      fi
     else
-      systemctl stop hex.service >/dev/null 2>&1 || true
+      log "First installation failed. Leaving the binary and systemd unit in place for diagnosis."
+      log "No rollback or service removal will be attempted."
     fi
   fi
-  [[ -z "$TMP_DIR" ]] || rm -rf "$TMP_DIR"
+  if (( status != 0 )); then
+    if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
+      log "Diagnostic files preserved in: $TMP_DIR"
+    fi
+  elif [[ -n "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
   exit "$status"
 }
 trap on_exit EXIT
@@ -87,28 +212,12 @@ curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHEC
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
 )
-# Match archive entries by basename. This avoids awk regex escaping differences
-# between mawk (Debian) and other awk implementations.
+# Extract the verified release archive using the tested helper. It accepts
+# root-level and prefixed archive paths, and rejects ambiguous or unsafe entries.
 EXTRACT_DIR="$TMP_DIR/extracted"
-install -d -m 0700 "$EXTRACT_DIR"
-tar -tzf "$ARCHIVE" | awk '
-  { count=split($0, parts, "/"); if (parts[count] == "hex") print $0 }
-' > "$TMP_DIR/binary-paths.txt"
-tar -tzf "$ARCHIVE" | awk '
-  { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
-' > "$TMP_DIR/service-paths.txt"
-mapfile -t BINARY_PATHS < "$TMP_DIR/binary-paths.txt"
-mapfile -t SERVICE_PATHS < "$TMP_DIR/service-paths.txt"
-(( ${#BINARY_PATHS[@]} == 1 )) || die "Release archive must contain exactly one HEX binary (found ${#BINARY_PATHS[@]})."
-(( ${#SERVICE_PATHS[@]} == 1 )) || die "Release archive must contain exactly one systemd unit (found ${#SERVICE_PATHS[@]})."
-BINARY_ENTRY="${BINARY_PATHS[0]}"
-SERVICE_ENTRY="${SERVICE_PATHS[0]}"
-[[ "$BINARY_ENTRY" != *".."* && "$SERVICE_ENTRY" != *".."* ]] || die "Release archive contains an unsafe path."
-tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR" -- "$BINARY_ENTRY" "$SERVICE_ENTRY"
-HEX_BINARY="$EXTRACT_DIR/$BINARY_ENTRY"
-HEX_SERVICE="$EXTRACT_DIR/$SERVICE_ENTRY"
-[[ -s "$HEX_BINARY" ]] || die "Downloaded binary is empty."
-chmod 0755 "$HEX_BINARY"
+hex_extract_release "$ARCHIVE" "$EXTRACT_DIR"
+HEX_BINARY="$HEX_EXTRACTED_BINARY"
+HEX_SERVICE="$HEX_EXTRACTED_SERVICE"
 
 if ! getent group hex >/dev/null; then groupadd --system hex; fi
 if ! id hex >/dev/null 2>&1; then
@@ -142,9 +251,12 @@ if [[ -f "$SERVICE_FILE" ]]; then
   BACKUP_SERVICE="$TMP_DIR/hex.service.previous"
   cp -a "$SERVICE_FILE" "$BACKUP_SERVICE"
 fi
+if hex_is_upgrade "$HAD_BINARY" "$HAD_SERVICE"; then
+  IS_UPGRADE=1
+fi
 
-install -o root -g root -m 0755 "$HEX_BINARY" "$BIN_DIR/.hex.new"
-mv -f "$BIN_DIR/.hex.new" "$BIN_DIR/hex"
+hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
+log "Installed binary verified: $(sha256sum "$BIN_DIR/hex" | awk '{print $1}')"
 install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
 
 systemctl daemon-reload
@@ -153,8 +265,10 @@ systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
   die "HEX did not become active after installation."
 fi
-if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/healthz >/dev/null; then
-  die "HEX service is active but its health endpoint did not respond."
+if ! hex_wait_for_health http://127.0.0.1:8080/healthz 20; then
+  log "Health check failed. Recent service journal:"
+  journalctl -u hex.service -n 40 --no-pager >&2 || true
+  die "HEX service did not pass its health check."
 fi
 
 log "HEX $RELEASE_VERSION installed successfully."
