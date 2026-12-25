@@ -6,9 +6,10 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 - [x] Define project goals and technology direction.
 - [x] Document architecture and privacy requirements.
-- [ ] Add Go module and minimal HTTP server.
-- [ ] Add health endpoint.
-- [ ] Add formatting, test, vet, and build checks in CI.
+- [x] Add Go module and minimal HTTP server.
+- [x] Add health endpoint.
+- [x] Add formatting, test, vet, and build checks in CI.
+- [ ] Verify CI results and refine operational defaults.
 
 ## 1. Import foundation
 
