@@ -1,7 +1,7 @@
 .PHONY: fmt test vet build check
 
 fmt:
-	@find . -type f -name '*.go' -not -path './vendor/*' -print0 | xargs -0 -r gofmt -w
+	@find . -type f -name '*.go' -not -path './vendor/*' -exec gofmt -w {} +
 
 test:
 	go test ./...
