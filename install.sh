@@ -103,6 +103,22 @@ hex_is_upgrade() {
   [[ "$1" == "1" && "$2" == "1" ]]
 }
 
+hex_wait_for_health() {
+  local url="$1"
+  local attempts="${2:-20}"
+  local attempt
+
+  for (( attempt=1; attempt<=attempts; attempt++ )); do
+    if curl --fail --silent --show-error --max-time 2 "$url" -o /dev/null 2>/dev/null; then
+      return 0
+    fi
+    if (( attempt < attempts )); then
+      sleep 1
+    fi
+  done
+  return 1
+}
+
 hex_restore_binary() {
   local destination="$1"
   local backup="$2"
@@ -249,7 +265,7 @@ systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
   die "HEX did not become active after installation."
 fi
-if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/healthz -o "$TMP_DIR/health-response.txt"; then
+if ! hex_wait_for_health http://127.0.0.1:8080/healthz 20; then
   log "Health check failed. Recent service journal:"
   journalctl -u hex.service -n 40 --no-pager >&2 || true
   die "HEX service did not pass its health check."
