@@ -87,11 +87,28 @@ curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHEC
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
 )
-tar -tzf "$ARCHIVE" | grep -Fxq "hex" || die "Release archive is missing the HEX binary."
-tar -tzf "$ARCHIVE" | grep -Fxq "hex.service" || die "Release archive is missing the systemd unit."
-tar -xzf "$ARCHIVE" -C "$TMP_DIR" hex hex.service
-[[ -s "$TMP_DIR/hex" ]] || die "Downloaded binary is empty."
-chmod 0755 "$TMP_DIR/hex"
+# Release archives have used both root-level and prefixed paths. Extract into
+# a private staging directory and locate the two expected regular files by name.
+EXTRACT_DIR="$TMP_DIR/extracted"
+install -d -m 0700 "$EXTRACT_DIR"
+tar -tzf "$ARCHIVE" | awk '
+  { path=$0; sub(/^\\.\\//, "", path); if (path ~ /(^|\\/)hex$/) print path }
+' > "$TMP_DIR/binary-paths.txt"
+tar -tzf "$ARCHIVE" | awk '
+  { path=$0; sub(/^\\.\\//, "", path); if (path ~ /(^|\\/)hex\\.service$/) print path }
+' > "$TMP_DIR/service-paths.txt"
+mapfile -t BINARY_PATHS < "$TMP_DIR/binary-paths.txt"
+mapfile -t SERVICE_PATHS < "$TMP_DIR/service-paths.txt"
+(( ${#BINARY_PATHS[@]} == 1 )) || die "Release archive must contain exactly one HEX binary (found ${#BINARY_PATHS[@]})."
+(( ${#SERVICE_PATHS[@]} == 1 )) || die "Release archive must contain exactly one systemd unit (found ${#SERVICE_PATHS[@]})."
+BINARY_ENTRY="${BINARY_PATHS[0]}"
+SERVICE_ENTRY="${SERVICE_PATHS[0]}"
+[[ "$BINARY_ENTRY" != *".."* && "$SERVICE_ENTRY" != *".."* ]] || die "Release archive contains an unsafe path."
+tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR" -- "$BINARY_ENTRY" "$SERVICE_ENTRY"
+HEX_BINARY="$EXTRACT_DIR/$BINARY_ENTRY"
+HEX_SERVICE="$EXTRACT_DIR/$SERVICE_ENTRY"
+[[ -s "$HEX_BINARY" ]] || die "Downloaded binary is empty."
+chmod 0755 "$HEX_BINARY"
 
 if ! getent group hex >/dev/null; then groupadd --system hex; fi
 if ! id hex >/dev/null 2>&1; then
@@ -126,9 +143,9 @@ if [[ -f "$SERVICE_FILE" ]]; then
   cp -a "$SERVICE_FILE" "$BACKUP_SERVICE"
 fi
 
-install -o root -g root -m 0755 "$TMP_DIR/hex" "$BIN_DIR/.hex.new"
+install -o root -g root -m 0755 "$HEX_BINARY" "$BIN_DIR/.hex.new"
 mv -f "$BIN_DIR/.hex.new" "$BIN_DIR/hex"
-install -o root -g root -m 0644 "$TMP_DIR/hex.service" "$SERVICE_FILE"
+install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
 
 systemctl daemon-reload
 systemctl enable hex.service
