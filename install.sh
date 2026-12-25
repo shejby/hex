@@ -87,15 +87,15 @@ curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHEC
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
 )
-# Release archives have used both root-level and prefixed paths. Extract into
-# a private staging directory and locate the two expected regular files by name.
+# Match archive entries by basename. This avoids awk regex escaping differences
+# between mawk (Debian) and other awk implementations.
 EXTRACT_DIR="$TMP_DIR/extracted"
 install -d -m 0700 "$EXTRACT_DIR"
 tar -tzf "$ARCHIVE" | awk '
-  { path=$0; sub(/^\\.\\//, "", path); if (path ~ /(^|\\/)hex$/) print path }
+  { count=split($0, parts, "/"); if (parts[count] == "hex") print $0 }
 ' > "$TMP_DIR/binary-paths.txt"
 tar -tzf "$ARCHIVE" | awk '
-  { path=$0; sub(/^\\.\\//, "", path); if (path ~ /(^|\\/)hex\\.service$/) print path }
+  { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
 ' > "$TMP_DIR/service-paths.txt"
 mapfile -t BINARY_PATHS < "$TMP_DIR/binary-paths.txt"
 mapfile -t SERVICE_PATHS < "$TMP_DIR/service-paths.txt"
