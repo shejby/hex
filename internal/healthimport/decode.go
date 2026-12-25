@@ -82,10 +82,11 @@ func Decode(r io.Reader, maxBytes int64) (Document, error) {
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return Document{}, fmt.Errorf("%w: %v", ErrInvalidJSON, err)
 	}
-	if probe.SyncType != "" || (len(probe.Metrics) > 0 && probe.Metrics[0] == '{') {
+	metricJSON := bytes.TrimSpace(probe.Metrics)
+	if probe.SyncType != "" || (len(metricJSON) > 0 && metricJSON[0] == '{') {
 		return Document{}, ErrUnsupportedFormat
 	}
-	if len(bytes.TrimSpace(probe.DateRange)) == 0 || len(bytes.TrimSpace(probe.Metrics)) == 0 {
+	if len(bytes.TrimSpace(probe.DateRange)) == 0 || len(metricJSON) == 0 || metricJSON[0] != '[' {
 		return Document{}, ErrUnsupportedFormat
 	}
 
