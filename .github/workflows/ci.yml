@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.0.3
         with:
           # Use the source branch name for PRs; a raw commit SHA is not a fetch ref here.
           # On pushes, use the branch that triggered the workflow.
