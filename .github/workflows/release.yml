@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6.0.3
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build release archive
+        env:
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o dist/hex ./cmd/hex
+          cp deploy/hex.service dist/hex.service
+          tar -czf "dist/hex-linux-${GOARCH}.tar.gz" -C dist hex hex.service
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum hex-linux-*.tar.gz > checksums.txt
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/hex-linux-${{ matrix.arch }}.tar.gz
+            dist/checksums.txt
