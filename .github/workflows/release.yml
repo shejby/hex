@@ -1,23 +1,65 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without the v prefix (for example: 0.1.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
   release:
+    name: Tag and publish release
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Check out source
+      - name: Check out the dispatched commit
         uses: actions/checkout@v6.0.3
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Validate release request
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Releases can only be created from the main branch."
+            exit 1
+          fi
+
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must use MAJOR.MINOR.PATCH format, without a v prefix."
+            exit 1
+          fi
+
+          echo "tag=v${VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - name: Confirm main has not moved
+        run: |
+          set -euo pipefail
+          git fetch origin main --quiet
+          MAIN_SHA="$(git rev-parse origin/main)"
+          if [[ "${MAIN_SHA}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::main has advanced since this workflow was started. Run the workflow again."
+            exit 1
+          fi
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -30,17 +72,38 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o dist/hex ./cmd/hex
+            CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" go build -trimpath -ldflags="-s -w" -o dist/hex ./cmd/hex
             cp deploy/hex.service dist/hex.service
-            tar -czf "dist/hex-linux-$arch.tar.gz" -C dist hex hex.service
+            tar -czf "dist/hex-linux-${arch}.tar.gz" -C dist hex hex.service
             rm dist/hex dist/hex.service
           done
           cd dist
           sha256sum hex-linux-*.tar.gz > checksums.txt
 
+      - name: Create and push version tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::Tag ${TAG} already exists. Choose a new version."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" "${GITHUB_SHA}" -m "HEX ${TAG}"
+          git push origin "${TAG}"
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: HEX ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             dist/hex-linux-amd64.tar.gz
             dist/hex-linux-arm64.tar.gz
