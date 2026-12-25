@@ -14,8 +14,8 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 1. Import foundation
 
-- [ ] Inspect and document the supported HealthExport JSON structure.
-- [ ] Define version-tolerant parsing and validation rules.
+- [x] Inspect and document the observed HealthExport JSON structure.
+- [x] Add a version-tolerant full-export decoder and validation rules.
 - [ ] Add request and file-size limits.
 - [ ] Add a private data-directory configuration.
 - [ ] Preserve accepted source documents by SHA-256 digest.
