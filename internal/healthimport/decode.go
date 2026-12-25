@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 	"time"
- )
+)
 
 var (
 	ErrTooLarge          = errors.New("health export exceeds size limit")
