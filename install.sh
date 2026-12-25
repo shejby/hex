@@ -17,6 +17,9 @@ BACKUP_SERVICE=""
 SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
+INSTALL_SUCCEEDED=0
+
+source "$(dirname "$0")/deploy/installer-lib.sh"
 
 log() { printf '[hex-install] %s\n' "$*"; }
 die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -26,9 +29,11 @@ on_exit() {
   if (( status != 0 )); then
     log "Installation failed; attempting to restore the previous installation."
     if (( HAD_BINARY )) && [[ -f "$BACKUP_BINARY" ]]; then
-      install -o root -g root -m 0755 "$BACKUP_BINARY" "$BIN_DIR/hex"
+      if ! hex_restore_binary "$BIN_DIR/hex" "$BACKUP_BINARY" 1; then
+        log "WARNING: could not restore the previous binary; inspect $BIN_DIR/hex and $BACKUP_BINARY"
+      fi
     elif [[ -f "$BIN_DIR/hex" ]]; then
-      rm -f "$BIN_DIR/hex"
+      hex_restore_binary "$BIN_DIR/hex" "" 0 || true
     fi
     if (( HAD_SERVICE )) && [[ -f "$BACKUP_SERVICE" ]]; then
       install -o root -g root -m 0644 "$BACKUP_SERVICE" "$SERVICE_FILE"
@@ -42,7 +47,13 @@ on_exit() {
       systemctl stop hex.service >/dev/null 2>&1 || true
     fi
   fi
-  [[ -z "$TMP_DIR" ]] || rm -rf "$TMP_DIR"
+  if (( status != 0 )); then
+    if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
+      log "Diagnostic files preserved in: $TMP_DIR"
+    fi
+  elif [[ -n "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
   exit "$status"
 }
 trap on_exit EXIT
@@ -87,28 +98,12 @@ curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHEC
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
 )
-# Match archive entries by basename. This avoids awk regex escaping differences
-# between mawk (Debian) and other awk implementations.
+# Extract the verified release archive using the tested helper. It accepts
+# root-level and prefixed archive paths, and rejects ambiguous or unsafe entries.
 EXTRACT_DIR="$TMP_DIR/extracted"
-install -d -m 0700 "$EXTRACT_DIR"
-tar -tzf "$ARCHIVE" | awk '
-  { count=split($0, parts, "/"); if (parts[count] == "hex") print $0 }
-' > "$TMP_DIR/binary-paths.txt"
-tar -tzf "$ARCHIVE" | awk '
-  { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
-' > "$TMP_DIR/service-paths.txt"
-mapfile -t BINARY_PATHS < "$TMP_DIR/binary-paths.txt"
-mapfile -t SERVICE_PATHS < "$TMP_DIR/service-paths.txt"
-(( ${#BINARY_PATHS[@]} == 1 )) || die "Release archive must contain exactly one HEX binary (found ${#BINARY_PATHS[@]})."
-(( ${#SERVICE_PATHS[@]} == 1 )) || die "Release archive must contain exactly one systemd unit (found ${#SERVICE_PATHS[@]})."
-BINARY_ENTRY="${BINARY_PATHS[0]}"
-SERVICE_ENTRY="${SERVICE_PATHS[0]}"
-[[ "$BINARY_ENTRY" != *".."* && "$SERVICE_ENTRY" != *".."* ]] || die "Release archive contains an unsafe path."
-tar -xzf "$ARCHIVE" -C "$EXTRACT_DIR" -- "$BINARY_ENTRY" "$SERVICE_ENTRY"
-HEX_BINARY="$EXTRACT_DIR/$BINARY_ENTRY"
-HEX_SERVICE="$EXTRACT_DIR/$SERVICE_ENTRY"
-[[ -s "$HEX_BINARY" ]] || die "Downloaded binary is empty."
-chmod 0755 "$HEX_BINARY"
+hex_extract_release "$ARCHIVE" "$EXTRACT_DIR"
+HEX_BINARY="$HEX_EXTRACTED_BINARY"
+HEX_SERVICE="$HEX_EXTRACTED_SERVICE"
 
 if ! getent group hex >/dev/null; then groupadd --system hex; fi
 if ! id hex >/dev/null 2>&1; then
@@ -143,8 +138,8 @@ if [[ -f "$SERVICE_FILE" ]]; then
   cp -a "$SERVICE_FILE" "$BACKUP_SERVICE"
 fi
 
-install -o root -g root -m 0755 "$HEX_BINARY" "$BIN_DIR/.hex.new"
-mv -f "$BIN_DIR/.hex.new" "$BIN_DIR/hex"
+hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
+log "Installed binary verified: $(sha256sum "$BIN_DIR/hex" | awk '{print $1}')"
 install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
 
 systemctl daemon-reload
@@ -153,10 +148,13 @@ systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
   die "HEX did not become active after installation."
 fi
-if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/healthz >/dev/null; then
-  die "HEX service is active but its health endpoint did not respond."
+if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/healthz -o "$TMP_DIR/health-response.txt"; then
+  log "Health check failed. Recent service journal:"
+  journalctl -u hex.service -n 40 --no-pager >&2 || true
+  die "HEX service did not pass its health check."
 fi
 
+INSTALL_SUCCEEDED=1
 log "HEX $RELEASE_VERSION installed successfully."
 log "Check status: systemctl status hex"
 log "Health endpoint: http://127.0.0.1:8080/healthz"
