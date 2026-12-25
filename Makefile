@@ -1,8 +1,7 @@
 .PHONY: fmt test vet build check
 
 fmt:
-	@files=$$(find . -type f -name '*.go' -not -path './vendor/*'); \\
-	if [ -n "$$files" ]; then gofmt -w $$files; fi
+	@find . -type f -name '*.go' -not -path './vendor/*' -print0 | xargs -0 -r gofmt -w
 
 test:
 	go test ./...
