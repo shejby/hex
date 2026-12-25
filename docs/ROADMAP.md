@@ -18,10 +18,10 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add a version-tolerant full-export decoder and validation rules.
 - [ ] Add request and file-size limits.
 - [ ] Add a private data-directory configuration.
-- [ ] Preserve accepted source documents by SHA-256 digest.
-- [ ] Add SQLite schema and versioned migrations.
+- [x] Preserve accepted source documents by SHA-256 digest.
+- [x] Add initial SQLite schema and versioned migrations.
 - [ ] Record import history and clear error states.
-- [ ] Test idempotency and overlapping exports using synthetic fixtures only.
+- [x] Test identical-import idempotency using synthetic fixtures only.
 
 ## 2. Read API
 
