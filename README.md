@@ -66,6 +66,8 @@ Or download the installer and run it without cloning the repository yourself:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/shejby/hex/main/install.sh -o install.sh
+mkdir -p deploy
+curl -fsSL https://raw.githubusercontent.com/shejby/hex/main/deploy/installer-lib.sh -o deploy/installer-lib.sh
 sudo bash install.sh
 ```
 
