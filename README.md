@@ -27,19 +27,30 @@ These are initial design choices, not a promise to add every component immediate
 
 ## Status
 
-HEX is at the foundation stage. The repository currently contains project documentation only; ingestion and the user interface have not yet been implemented.
+The first Go service skeleton is in place. It currently exposes a minimal health endpoint; data ingestion, persistence, and the UI are not implemented yet.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
 ## Development
 
-The project will use the Go toolchain. Once the first application package is added:
+Requires Go 1.24 or newer and Make.
 
 ```sh
+make fmt
 make test
 make vet
 make build
 ```
+
+Run the server:
+
+```sh
+go run ./cmd/hex
+```
+
+By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. The health endpoint is available at `GET /healthz`.
+
+The default loopback binding is intentional: this initial server has no authentication and must not be exposed directly to an untrusted network.
 
 ## Data and privacy
 
