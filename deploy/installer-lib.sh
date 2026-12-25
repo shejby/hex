@@ -30,13 +30,15 @@ hex_extract_release() {
 
   HEX_EXTRACTED_BINARY_ENTRY="${binary_paths[0]}"
   HEX_EXTRACTED_SERVICE_ENTRY="${service_paths[0]}"
-  case "$HEX_EXTRACTED_BINARY_ENTRY:$HEX_EXTRACTED_SERVICE_ENTRY" in
-    /*:*|*:/ *|../*:*|*/../*:*|*:/../*|*:/../*|*:/..)
-      rm -rf "$tmp"
-      printf 'Release archive contains an unsafe path.\n' >&2
-      return 1
-      ;;
-  esac
+  for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; do
+    case "$entry" in
+      /*|..|../*|*/..|*/../*)
+        rm -rf "$tmp"
+        printf 'Release archive contains an unsafe path.\\n' >&2
+        return 1
+        ;;
+    esac
+  done
 
   if ! tar -xzf "$archive" -C "$destination" -- "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; then
     rm -rf "$tmp"
