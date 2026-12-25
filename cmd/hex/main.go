@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/shejby/hex/internal/httpserver"
+	"github.com/shejby/hex/internal/storage"
 )
 
 func main() {
@@ -19,12 +21,33 @@ func main() {
 		addr = "127.0.0.1:8080"
 	}
 
+	dataDir := os.Getenv("HEX_DATA_DIR")
+	if dataDir == "" {
+		dataDir = "./data"
+	}
+
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
+	store, err := storage.Open(
+		startupCtx,
+		filepath.Join(dataDir, "hex.db"),
+		filepath.Join(dataDir, "imports"),
+	)
+	cancelStartup()
+	if err != nil {
+		log.Fatalf("open HEX data store: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			log.Printf("close HEX data store: %v", err)
+		}
+	}()
+
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpserver.New(),
+		Handler:           httpserver.New(store),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      15 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
