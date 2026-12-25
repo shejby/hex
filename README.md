@@ -27,7 +27,7 @@ These are initial design choices, not a promise to add every component immediate
 
 ## Status
 
-The first Go service skeleton is in place. It currently exposes a minimal health endpoint; data ingestion, persistence, and the UI are not implemented yet.
+The Go service skeleton and first HealthExport import decoder are in place. The decoder validates the full-export envelope and workout time bounds; persistence, import APIs, and the UI are still to come.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
