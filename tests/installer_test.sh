@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=../deploy/installer-lib.sh
+source "$ROOT/deploy/installer-lib.sh"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
+printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
+printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"
+chmod 0755 "$TMP/source/hex"
+
+tar -czf "$TMP/root.tar.gz" -C "$TMP/source" hex hex.service
+hex_extract_release "$TMP/root.tar.gz" "$TMP/extracted-root"
+[[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "root-level archive extraction"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "root-level binary contents"
+pass "extract root-level release archive"
+
+mkdir -p "$TMP/prefix/package"
+cp "$TMP/source/hex" "$TMP/prefix/package/hex"
+cp "$TMP/source/hex.service" "$TMP/prefix/package/hex.service"
+tar -czf "$TMP/prefix.tar.gz" -C "$TMP/prefix" package
+hex_extract_release "$TMP/prefix.tar.gz" "$TMP/extracted-prefix"
+[[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "prefixed archive extraction"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "prefixed binary contents"
+pass "extract prefixed release archive"
+
+printf 'not a valid release archive\n' > "$TMP/invalid.tar.gz"
+if hex_extract_release "$TMP/invalid.tar.gz" "$TMP/invalid-out" 2>/dev/null; then
+  fail "reject archive without required files"
+fi
+pass "reject malformed archive"
+
+hex_install_binary "$TMP/source/hex" "$TMP/bin/hex"
+[[ -x "$TMP/bin/hex" && -s "$TMP/bin/hex" ]] || fail "installed binary executable"
+cmp -s "$TMP/source/hex" "$TMP/bin/hex" || fail "installed binary differs from source"
+pass "install and verify binary"
+
+printf 'previous synthetic binary\n' > "$TMP/previous"
+hex_restore_binary "$TMP/bin/hex" "$TMP/previous" 1
+cmp -s "$TMP/previous" "$TMP/bin/hex" || fail "restore previous binary"
+pass "restore previous binary after failed upgrade"
+
+hex_install_binary "$TMP/source/hex" "$TMP/bin/hex"
+hex_restore_binary "$TMP/bin/hex" "" 0
+cmp -s "$TMP/source/hex" "$TMP/bin/hex" || fail "first-install binary should be retained"
+pass "preserve first-install binary for diagnostics after failure"
+
+printf '\nAll installer tests passed.\n'
