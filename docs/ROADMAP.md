@@ -1,0 +1,57 @@
+# Roadmap
+
+The roadmap is intentionally incremental. Each phase should leave the project in a working, reviewable state.
+
+## 0. Foundation
+
+- [x] Define project goals and technology direction.
+- [x] Document architecture and privacy requirements.
+- [ ] Add Go module and minimal HTTP server.
+- [ ] Add health endpoint.
+- [ ] Add formatting, test, vet, and build checks in CI.
+
+## 1. Import foundation
+
+- [ ] Inspect and document the supported HealthExport JSON structure.
+- [ ] Define version-tolerant parsing and validation rules.
+- [ ] Add request and file-size limits.
+- [ ] Add a private data-directory configuration.
+- [ ] Preserve accepted source documents by SHA-256 digest.
+- [ ] Add SQLite schema and versioned migrations.
+- [ ] Record import history and clear error states.
+- [ ] Test idempotency and overlapping exports using synthetic fixtures only.
+
+## 2. Read API
+
+- [ ] List imports and their processing results.
+- [ ] List and filter normalized workouts.
+- [ ] Add workout detail and metric-series queries.
+- [ ] Add pagination and bounded date filters.
+- [ ] Ensure API responses never expose filesystem paths or secrets.
+
+## 3. Initial UI
+
+- [ ] Add a simple embedded web interface.
+- [ ] Show import history and status.
+- [ ] Show workout list and workout details.
+- [ ] Add basic weekly and time-series summaries.
+- [ ] Preserve a clean, responsive layout without a frontend build pipeline.
+
+## 4. Reliable self-hosting
+
+- [ ] Add configuration validation and safe network defaults.
+- [ ] Document systemd deployment and reverse-proxy setup.
+- [ ] Document authentication requirements for remote access.
+- [ ] Add database and source-archive backup/restore procedures.
+- [ ] Add operational logging that excludes personal health data.
+
+## 5. Expand carefully
+
+- [ ] Evaluate additional health-data sources.
+- [ ] Add derived metrics only when definitions and provenance are documented.
+- [ ] Add export and interoperability options.
+- [ ] Improve dashboards based on actual use.
+
+## Release criteria
+
+A feature is not complete until it has tests, documentation, and a privacy review. Public tests and examples must use independently fabricated data and must not reproduce values, timestamps, identifiers, or routes from real exports.
