@@ -4,13 +4,13 @@
 
 HEX is a single-owner, self-hosted application for personal health data. Its responsibilities are:
 
-1. Accept source exports through a manual upload and, later, an authenticated HTTP API.
+1. Accept source exports through manual upload and a trusted HTTP API.
 2. Validate and preserve imported source documents.
 3. Normalize supported records into a queryable local database.
 4. Expose read APIs for the UI and other trusted clients.
 5. Present trends and summaries without making the source data dependent on the UI.
 
-The first integration target is HealthExport JSON. The importer should be designed around a reusable parsing pipeline so file uploads and API submissions follow the same validation and persistence path.
+The first integration target is HealthExport JSON. The importer is transport-independent: file uploads and API submissions use the same decoder and persistence path.
 
 ## Initial technology choices
 
@@ -27,36 +27,44 @@ Avoid microservices and background infrastructure until a concrete requirement j
 
 ## Import pipeline
 
-The intended pipeline is:
-
 ```text
-File upload / HTTP API
-        |
-        v
-Input limits and request validation
-        |
-        v
-Format detection and JSON decoding
-        |
-        v
-Schema and semantic validation
-        |
-        v
-Source-document fingerprinting
-        |
-        +------> Preserve original document
-        |
-        v
-Normalize supported records
-        |
-        v
-Transactional database write
-        |
-        v
-Import result and query APIs
+HTTP request
+    |
+    v
+Content-Type and 16 MiB body limit
+    |
+    v
+HealthExport JSON decoding and validation
+    |
+    v
+SHA-256 source-document fingerprint
+    |
+    +------> Preserve exact original bytes in private archive
+    |
+    v
+Transactional SQLite import and workout upsert
+    |
+    v
+Minimal import result response
 ```
 
-The parser and importer must not depend on the transport. A file upload and an API request containing the same document should produce the same import behavior.
+The parser and importer do not depend on the transport. A file upload and an API request containing the same document produce the same import behavior.
+
+### HTTP import API
+
+`POST /api/imports` accepts a HealthExport full-export JSON document with `Content-Type: application/json`.
+
+- Maximum request body: 16 MiB.
+- New document: `201 Created`.
+- Previously imported identical document: `200 OK`, with `duplicate: true`.
+- Invalid or unsupported document: `400 Bad Request`.
+- Unsupported content type: `415 Unsupported Media Type`.
+- Oversized document: `413 Request Entity Too Large`.
+- Storage failure: generic `500 Internal Server Error`; internal filesystem/database details are not returned.
+
+The response contains the import ID, SHA-256 digest, duplicate flag, and workout count. The service does not log request bodies or return health records, filesystem paths, or GPS data.
+
+There is no built-in authentication yet. The default listener is loopback-only. Before binding to a network interface, protect every API route with an appropriately configured access-control layer.
 
 ### Source preservation
 
@@ -87,17 +95,14 @@ Linux runtime layout (current installer):
 
 The SQLite database and source archive are created with restrictive permissions. The archive is content-addressed by SHA-256 and stores the exact accepted source bytes. The database records import metadata and normalized workout records. Identical source documents are recognized by digest and return the original import record.
 
-Configuration should be external to the binary, with safe defaults and explicit validation. Runtime data should be owned by a dedicated service account and have restrictive filesystem permissions.
+The data directory is configurable through `HEX_DATA_DIR`. It defaults to `./data`; under the systemd unit's `/opt/hex` working directory this resolves to `/opt/hex/data`.
 
-## HTTP API direction
+## Read API direction
 
-Initial API surface, subject to implementation review:
-
-- `POST /api/imports` — submit a source document.
 - `GET /api/imports` — list import history.
 - `GET /api/workouts` — query normalized workouts.
 
-The health endpoint should expose service health without leaking personal data. API authentication is a deployment prerequisite before remote access; do not assume that a reverse proxy automatically protects every route.
+Read APIs must not expose filesystem paths or secrets and should use bounded pagination and date filters.
 
 ## Frontend
 
