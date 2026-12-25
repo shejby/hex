@@ -17,8 +17,6 @@ BACKUP_SERVICE=""
 SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
-INSTALL_SUCCEEDED=0
-
 source "$(dirname "$0")/deploy/installer-lib.sh"
 
 log() { printf '[hex-install] %s\n' "$*"; }
@@ -154,7 +152,6 @@ if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/health
   die "HEX service did not pass its health check."
 fi
 
-INSTALL_SUCCEEDED=1
 log "HEX $RELEASE_VERSION installed successfully."
 log "Check status: systemctl status hex"
 log "Health endpoint: http://127.0.0.1:8080/healthz"
