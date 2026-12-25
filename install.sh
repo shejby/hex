@@ -17,6 +17,7 @@ BACKUP_SERVICE=""
 SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
+IS_UPGRADE=0
 
 # Self-contained installer helpers: this script has no companion-file dependency.
 hex_extract_release() {
@@ -98,6 +99,10 @@ hex_install_binary() {
   fi
 }
 
+hex_is_upgrade() {
+  [[ "$1" == "1" && "$2" == "1" ]]
+}
+
 hex_restore_binary() {
   local destination="$1"
   local backup="$2"
@@ -123,24 +128,21 @@ die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
 on_exit() {
   local status=$?
   if (( status != 0 )); then
-    log "Installation failed; attempting to restore the previous installation."
-    if (( HAD_BINARY )) && [[ -f "$BACKUP_BINARY" ]]; then
+    if (( IS_UPGRADE )); then
+      log "Upgrade failed; restoring the previous installation."
       if ! hex_restore_binary "$BIN_DIR/hex" "$BACKUP_BINARY" 1; then
         log "WARNING: could not restore the previous binary; inspect $BIN_DIR/hex and $BACKUP_BINARY"
       fi
-    elif [[ -f "$BIN_DIR/hex" ]]; then
-      hex_restore_binary "$BIN_DIR/hex" "" 0 || true
-    fi
-    if (( HAD_SERVICE )) && [[ -f "$BACKUP_SERVICE" ]]; then
       install -o root -g root -m 0644 "$BACKUP_SERVICE" "$SERVICE_FILE"
-    elif [[ -f "$SERVICE_FILE" ]]; then
-      rm -f "$SERVICE_FILE"
-    fi
-    systemctl daemon-reload || true
-    if (( SERVICE_WAS_ACTIVE )); then
-      systemctl restart hex.service || true
+      systemctl daemon-reload || true
+      if (( SERVICE_WAS_ACTIVE )); then
+        systemctl restart hex.service || true
+      else
+        systemctl stop hex.service >/dev/null 2>&1 || true
+      fi
     else
-      systemctl stop hex.service >/dev/null 2>&1 || true
+      log "First installation failed. Leaving the binary and systemd unit in place for diagnosis."
+      log "No rollback or service removal will be attempted."
     fi
   fi
   if (( status != 0 )); then
@@ -232,6 +234,9 @@ if [[ -f "$SERVICE_FILE" ]]; then
   HAD_SERVICE=1
   BACKUP_SERVICE="$TMP_DIR/hex.service.previous"
   cp -a "$SERVICE_FILE" "$BACKUP_SERVICE"
+fi
+if hex_is_upgrade "$HAD_BINARY" "$HAD_SERVICE"; then
+  IS_UPGRADE=1
 fi
 
 hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
