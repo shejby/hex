@@ -54,13 +54,22 @@ The default loopback binding is intentional: this initial server has no authenti
 
 ## Deployment on Debian 13
 
-The repository includes a small systemd installer. It builds HEX from the checked-out source and installs it under `/opt/hex`, running the service as the unprivileged `hex` user.
+The repository includes a self-bootstrapping systemd installer for Debian 13 and Debian-based systems. It installs Git, Go 1.24 or newer, and CA certificates through APT, then builds HEX and installs it under `/opt/hex`, running the service as the unprivileged `hex` user.
 
-Install Go 1.24 or newer and Git, clone the repository, check out the desired branch or release, then run from the source checkout:
+You can run it from a source checkout:
 
 ```sh
 sudo bash ./install.sh
 ```
+
+Or download the installer and run it without cloning the repository yourself:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/shejby/hex/main/install.sh -o install.sh
+sudo bash install.sh
+```
+
+When no checkout is present, the installer clones the repository's `main` branch into a temporary directory, builds HEX, and removes that temporary checkout afterward. To install another branch or tag, set `HEX_REF`; to use a fork, set `HEX_REPO_URL`.
 
 The installer is safe to re-run: it preserves an existing `/opt/hex/config/hex.env` and does not remove application data. It installs or updates the binary and systemd unit, then enables and restarts the service.
 
