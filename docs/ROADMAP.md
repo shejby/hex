@@ -6,9 +6,11 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 - [x] Define project goals and technology direction.
 - [x] Document architecture and privacy requirements.
-- [ ] Add Go module and minimal HTTP server.
-- [ ] Add health endpoint.
-- [ ] Add formatting, test, vet, and build checks in CI.
+- [x] Add Go module and minimal HTTP server.
+- [x] Add health endpoint.
+- [x] Add formatting, test, vet, and build checks in CI.
+- [x] Add a Debian systemd installer for the single-binary service.
+- [ ] Verify CI results and refine operational defaults.
 
 ## 1. Import foundation
 
@@ -40,7 +42,8 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 ## 4. Reliable self-hosting
 
 - [ ] Add configuration validation and safe network defaults.
-- [ ] Document systemd deployment and reverse-proxy setup.
+- [x] Provide a systemd deployment and installer.
+- [ ] Document reverse-proxy setup.
 - [ ] Document authentication requirements for remote access.
 - [ ] Add database and source-archive backup/restore procedures.
 - [ ] Add operational logging that excludes personal health data.

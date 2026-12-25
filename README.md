@@ -27,19 +27,54 @@ These are initial design choices, not a promise to add every component immediate
 
 ## Status
 
-HEX is at the foundation stage. The repository currently contains project documentation only; ingestion and the user interface have not yet been implemented.
+The first Go service skeleton is in place. It currently exposes a minimal health endpoint; data ingestion, persistence, and the UI are not implemented yet.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
 ## Development
 
-The project will use the Go toolchain. Once the first application package is added:
+Requires Go 1.24 or newer and Make.
 
 ```sh
+make fmt
 make test
 make vet
 make build
 ```
+
+Run the server:
+
+```sh
+go run ./cmd/hex
+```
+
+By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. The health endpoint is available at `GET /healthz`.
+
+The default loopback binding is intentional: this initial server has no authentication and must not be exposed directly to an untrusted network.
+
+## Deployment on Debian 13
+
+The repository includes a small systemd installer. It builds HEX from the checked-out source and installs it under `/opt/hex`, running the service as the unprivileged `hex` user.
+
+Install Go 1.24 or newer and Git, clone the repository, check out the desired branch or release, then run from the source checkout:
+
+```sh
+sudo bash ./install.sh
+```
+
+The installer is safe to re-run: it preserves an existing `/opt/hex/config/hex.env` and does not remove application data. It installs or updates the binary and systemd unit, then enables and restarts the service.
+
+Useful commands:
+
+```sh
+systemctl status hex
+journalctl -u hex -f
+curl http://127.0.0.1:8080/healthz
+```
+
+The default environment file sets `HEX_ADDR=127.0.0.1:8080`. Edit `/opt/hex/config/hex.env` to change it, then run `sudo systemctl restart hex`. Keep the service on loopback unless a trusted reverse proxy or private-network access control protects it.
+
+Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The installer does not configure Nginx, TLS, firewall rules, or backups.
 
 ## Data and privacy
 
