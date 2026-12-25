@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 APP_NAME="hex"
-APP_DIR="${HEX_INSTALL_DIR:-/opt/hex}"
+APP_DIR="/opt/hex"
 BIN_DIR="$APP_DIR/bin"
 CONFIG_DIR="$APP_DIR/config"
 DATA_DIR="$APP_DIR/data"
