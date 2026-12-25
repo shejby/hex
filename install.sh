@@ -12,37 +12,43 @@ RELEASE_BASE="https://github.com/$REPO/releases/download"
 VERSION="${HEX_VERSION:-latest}"
 API_URL="https://api.github.com/repos/$REPO/releases"
 TMP_DIR=""
-TMP_BINARY=""
 BACKUP_BINARY=""
+BACKUP_SERVICE=""
 SERVICE_WAS_ACTIVE=0
-SERVICE_FILE_SOURCE=""
+HAD_BINARY=0
+HAD_SERVICE=0
 
 log() { printf '[hex-install] %s\n' "$*"; }
 die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
 
-cleanup() {
-  [[ -z "$TMP_DIR" ]] || rm -rf "$TMP_DIR"
-}
-trap cleanup EXIT
-
-rollback() {
-  local exit_code=$?
-  if (( exit_code != 0 )) && [[ -n "$BACKUP_BINARY" && -f "$BACKUP_BINARY" ]]; then
-    log "Installation failed; restoring previous binary."
-    install -o root -g root -m 0755 "$BACKUP_BINARY" "$BIN_DIR/hex"
+on_exit() {
+  local status=$?
+  if (( status != 0 )); then
+    log "Installation failed; attempting to restore the previous installation."
+    if (( HAD_BINARY )) && [[ -f "$BACKUP_BINARY" ]]; then
+      install -o root -g root -m 0755 "$BACKUP_BINARY" "$BIN_DIR/hex"
+    elif [[ -f "$BIN_DIR/hex" ]]; then
+      rm -f "$BIN_DIR/hex"
+    fi
+    if (( HAD_SERVICE )) && [[ -f "$BACKUP_SERVICE" ]]; then
+      install -o root -g root -m 0644 "$BACKUP_SERVICE" "$SERVICE_FILE"
+    elif [[ -f "$SERVICE_FILE" ]]; then
+      rm -f "$SERVICE_FILE"
+    fi
+    systemctl daemon-reload || true
     if (( SERVICE_WAS_ACTIVE )); then
       systemctl restart hex.service || true
+    else
+      systemctl stop hex.service >/dev/null 2>&1 || true
     fi
   fi
-  exit "$exit_code"
+  [[ -z "$TMP_DIR" ]] || rm -rf "$TMP_DIR"
+  exit "$status"
 }
-trap rollback ERR
+trap on_exit EXIT
 
 [[ "$EUID" -eq 0 ]] || die "Run as root: sudo bash install.sh"
 command -v systemctl >/dev/null 2>&1 || die "systemd is required."
-command -v curl >/dev/null 2>&1 || die "curl is required."
-command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required."
-command -v tar >/dev/null 2>&1 || die "tar is required."
 [[ -r /etc/os-release ]] || die "Cannot identify operating system."
 . /etc/os-release
 [[ "${ID:-}" == debian || "${ID:-}" == ubuntu ]] || die "Debian/Ubuntu is required (found ${PRETTY_NAME:-unknown})."
@@ -81,8 +87,9 @@ curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHEC
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
 )
-tar -tzf "$ARCHIVE" | grep -Fxq "hex" || die "Release archive does not contain the expected hex binary."
-tar -xzf "$ARCHIVE" -C "$TMP_DIR" hex
+tar -tzf "$ARCHIVE" | grep -Fxq "hex" || die "Release archive is missing the HEX binary."
+tar -tzf "$ARCHIVE" | grep -Fxq "hex.service" || die "Release archive is missing the systemd unit."
+tar -xzf "$ARCHIVE" -C "$TMP_DIR" hex hex.service
 [[ -s "$TMP_DIR/hex" ]] || die "Downloaded binary is empty."
 chmod 0755 "$TMP_DIR/hex"
 
@@ -107,33 +114,32 @@ else
   log "Keeping existing $ENV_FILE"
 fi
 
-SERVICE_WAS_ACTIVE=0
 if systemctl is-active --quiet hex.service 2>/dev/null; then SERVICE_WAS_ACTIVE=1; fi
 if [[ -f "$BIN_DIR/hex" ]]; then
+  HAD_BINARY=1
   BACKUP_BINARY="$TMP_DIR/hex.previous"
   cp -a "$BIN_DIR/hex" "$BACKUP_BINARY"
 fi
-
-TMP_BINARY="$BIN_DIR/.hex.new.$$"
-install -o root -g root -m 0755 "$TMP_DIR/hex" "$TMP_BINARY"
-mv -f "$TMP_BINARY" "$BIN_DIR/hex"
-
-# The systemd unit is embedded in the binary release archive in future builds.
-# Until then, preserve an existing unit and fail clearly on a brand-new host.
 if [[ -f "$SERVICE_FILE" ]]; then
-  log "Keeping existing systemd unit $SERVICE_FILE"
-else
-  die "No systemd unit exists yet. The release workflow must publish deploy/hex.service alongside the binary archive."
+  HAD_SERVICE=1
+  BACKUP_SERVICE="$TMP_DIR/hex.service.previous"
+  cp -a "$SERVICE_FILE" "$BACKUP_SERVICE"
 fi
+
+install -o root -g root -m 0755 "$TMP_DIR/hex" "$BIN_DIR/.hex.new"
+mv -f "$BIN_DIR/.hex.new" "$BIN_DIR/hex"
+install -o root -g root -m 0644 "$TMP_DIR/hex.service" "$SERVICE_FILE"
 
 systemctl daemon-reload
 systemctl enable hex.service
 systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
-  die "HEX did not become active after upgrade."
+  die "HEX did not become active after installation."
+fi
+if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/healthz >/dev/null; then
+  die "HEX service is active but its health endpoint did not respond."
 fi
 
-BACKUP_BINARY=""
 log "HEX $VERSION installed successfully."
 log "Check status: systemctl status hex"
 log "Health endpoint: http://127.0.0.1:8080/healthz"
