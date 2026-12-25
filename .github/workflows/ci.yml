@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -15,8 +16,6 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6.0.3
         with:
-          # Use the source branch name for PRs; a raw commit SHA is not a fetch ref here.
-          # On pushes, use the branch that triggered the workflow.
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Go
