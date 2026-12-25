@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 	"time"
-)
+ )
 
 var (
 	ErrTooLarge          = errors.New("health export exceeds size limit")
@@ -28,23 +28,23 @@ type Source struct {
 }
 
 type Workout struct {
-	ID          string          `json:"id"`
-	Type        string          `json:"type"`
-	DisplayName string          `json:"display_name,omitempty"`
-	StartDate   string          `json:"start_date"`
-	EndDate     string          `json:"end_date"`
-	Distance    *float64        `json:"distance,omitempty"`
-	DistanceUnit string         `json:"distance_unit,omitempty"`
-	Duration    *float64        `json:"duration,omitempty"`
-	Energy      *float64        `json:"energy,omitempty"`
-	EnergyUnit  string          `json:"energy_unit,omitempty"`
-	Source      Source          `json:"source,omitempty"`
+	ID             string          `json:"id"`
+	Type           string          `json:"type"`
+	DisplayName    string          `json:"display_name,omitempty"`
+	StartDate      string          `json:"start_date"`
+	EndDate        string          `json:"end_date"`
+	Distance       *float64        `json:"distance,omitempty"`
+	DistanceUnit   string          `json:"distance_unit,omitempty"`
+	Duration       *float64        `json:"duration,omitempty"`
+	Energy         *float64        `json:"energy,omitempty"`
+	EnergyUnit     string          `json:"energy_unit,omitempty"`
+	Source         Source          `json:"source,omitempty"`
 	ReportedTotals json.RawMessage `json:"reported_totals,omitempty"`
-	DerivedTotals json.RawMessage `json:"derived_totals,omitempty"`
-	HeartRate   json.RawMessage `json:"heart_rate,omitempty"`
-	Metrics     json.RawMessage `json:"metrics,omitempty"`
-	Events      json.RawMessage `json:"events,omitempty"`
-	Route       json.RawMessage `json:"route,omitempty"`
+	DerivedTotals  json.RawMessage `json:"derived_totals,omitempty"`
+	HeartRate      json.RawMessage `json:"heart_rate,omitempty"`
+	Metrics        json.RawMessage `json:"metrics,omitempty"`
+	Events         json.RawMessage `json:"events,omitempty"`
+	Route          json.RawMessage `json:"route,omitempty"`
 }
 
 type Document struct {
