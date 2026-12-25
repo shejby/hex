@@ -15,9 +15,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          # Avoid fetching GitHub's synthetic PR merge ref; check the PR head instead.
-          # On pushes to main, fall back to the event commit SHA.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Use the source branch name for PRs; a raw commit SHA is not a fetch ref here.
+          # On pushes, use the branch that triggered the workflow.
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
