@@ -26,6 +26,23 @@ if hex_is_upgrade 1 0; then fail "missing previous unit must not trigger upgrade
 if hex_is_upgrade 0 1; then fail "missing previous binary must not trigger upgrade rollback"; fi
 pass "only roll back when both previous binary and unit exist"
 
+# Simulate a service that needs a few seconds to bind its health endpoint.
+health_calls=0
+curl() {
+  health_calls=$((health_calls + 1))
+  (( health_calls >= 3 ))
+}
+sleep() { :; }
+hex_wait_for_health "http://127.0.0.1:8080/healthz" 5 || fail "health check should retry until ready"
+[[ "$health_calls" -eq 3 ]] || fail "health check retry count"
+pass "retry health endpoint while service starts"
+
+curl() { return 1; }
+if hex_wait_for_health "http://127.0.0.1:8080/healthz" 3; then
+  fail "health check should fail after exhausting retries"
+fi
+pass "fail health check after retry limit"
+
 mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
 printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
 printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"
