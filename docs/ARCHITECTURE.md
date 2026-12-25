@@ -72,18 +72,20 @@ The archive and database are private runtime data. They must be outside the repo
 - Updates to an existing record must be explicit and transactional.
 - Import history should record whether records were inserted, updated, skipped, or rejected.
 
-The exact conflict policy will be specified alongside the importer implementation.
+For overlapping exports, workouts are keyed by source name and source workout ID. A later accepted export updates the stored workout payload and time bounds while retaining the first import reference. Import history remains immutable.
 
 ## Storage layout
 
-Proposed Linux layout:
+Linux runtime layout (current installer):
 
 ```text
-/var/lib/hex/
+/opt/hex/data/
   hex.db
   imports/
   backups/
 ```
+
+The SQLite database and source archive are created with restrictive permissions. The archive is content-addressed by SHA-256 and stores the exact accepted source bytes. The database records import metadata and normalized workout records. Identical source documents are recognized by digest and return the original import record.
 
 Configuration should be external to the binary, with safe defaults and explicit validation. Runtime data should be owned by a dedicated service account and have restrictive filesystem permissions.
 
