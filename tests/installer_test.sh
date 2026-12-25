@@ -2,11 +2,14 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# shellcheck source=../deploy/installer-lib.sh
-source "$ROOT/deploy/installer-lib.sh"
-
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+
+# Load the actual helper functions from the single-file installer without
+# executing its package installation or systemd deployment steps.
+awk '/^hex_extract_release\(\)/ { capture=1 } /^log\(\)/ { exit } capture { print }' \
+  "$ROOT/install.sh" > "$TMP/installer-functions.sh"
+source "$TMP/installer-functions.sh"
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
