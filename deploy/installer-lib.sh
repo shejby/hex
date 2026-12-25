@@ -34,7 +34,7 @@ hex_extract_release() {
     case "$entry" in
       /*|..|../*|*/..|*/../*)
         rm -rf "$tmp"
-        printf 'Release archive contains an unsafe path.\\n' >&2
+        printf 'Release archive contains an unsafe path.\n' >&2
         return 1
         ;;
     esac
