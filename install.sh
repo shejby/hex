@@ -9,7 +9,7 @@ LOG_DIR="$APP_DIR/logs"
 SERVICE_FILE="/etc/systemd/system/hex.service"
 REPO="shejby/hex"
 RELEASE_BASE="https://github.com/$REPO/releases/download"
-VERSION="${HEX_VERSION:-latest}"
+RELEASE_VERSION="${HEX_VERSION:-latest}"
 API_URL="https://api.github.com/repos/$REPO/releases"
 TMP_DIR=""
 BACKUP_BINARY=""
@@ -66,20 +66,20 @@ case "$ARCH" in
 esac
 
 TMP_DIR="$(mktemp -d -t hex-install.XXXXXX)"
-if [[ "$VERSION" == "latest" ]]; then
+if [[ "$RELEASE_VERSION" == "latest" ]]; then
   RELEASE_JSON="$TMP_DIR/release.json"
   curl --fail --silent --show-error --location "$API_URL/latest" -o "$RELEASE_JSON"
-  VERSION="$(sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' "$RELEASE_JSON" | head -n1)"
-  [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || die "Could not determine a valid latest release tag."
+  RELEASE_VERSION="$(sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' "$RELEASE_JSON" | head -n1)"
+  [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || die "Could not determine a valid latest release tag."
 else
-  [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || die "HEX_VERSION must be a release tag such as v0.1.0."
+  [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || die "HEX_VERSION must be a release tag such as v0.1.0."
 fi
 
 ASSET="hex-linux-$ASSET_ARCH.tar.gz"
-BASE_URL="$RELEASE_BASE/$VERSION"
+BASE_URL="$RELEASE_BASE/$RELEASE_VERSION"
 ARCHIVE="$TMP_DIR/$ASSET"
 CHECKSUMS="$TMP_DIR/checksums.txt"
-log "Downloading HEX $VERSION for linux/$ASSET_ARCH..."
+log "Downloading HEX $RELEASE_VERSION for linux/$ASSET_ARCH..."
 curl --fail --silent --show-error --location "$BASE_URL/$ASSET" -o "$ARCHIVE"
 curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHECKSUMS"
 (
@@ -140,7 +140,7 @@ if ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8080/health
   die "HEX service is active but its health endpoint did not respond."
 fi
 
-log "HEX $VERSION installed successfully."
+log "HEX $RELEASE_VERSION installed successfully."
 log "Check status: systemctl status hex"
 log "Health endpoint: http://127.0.0.1:8080/healthz"
 log "Configuration: $ENV_FILE"
