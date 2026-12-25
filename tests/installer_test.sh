@@ -11,6 +11,12 @@ awk '/^hex_extract_release\(\)/ { capture=1 } /^log\(\)/ { exit } capture { prin
   "$ROOT/install.sh" > "$TMP/installer-functions.sh"
 source "$TMP/installer-functions.sh"
 
+# Permanent safety invariant: installer rollback must never uninstall the unit.
+if grep -Eq 'rm[[:space:]].*SERVICE_FILE|systemctl[[:space:]]+disable[[:space:]]+hex\.service' "$ROOT/install.sh"; then
+  printf 'FAIL: installer must never remove or disable hex.service\n' >&2
+  exit 1
+fi
+
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
 
