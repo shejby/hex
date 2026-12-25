@@ -80,7 +80,7 @@ hex_extract_release() {
 hex_install_binary() {
   local source="$1"
   local destination="$2"
-  local temporary="${destination}.new.$"
+    local temporary="${destination}.new.${BASHPID}"
 
   [[ -f "$source" && -s "$source" ]] || {
     printf 'Source binary is missing or empty: %s\n' "$source" >&2
