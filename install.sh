@@ -77,7 +77,8 @@ install -o root -g root -m 0755 "$tmp_binary" "$BIN_DIR/hex"
 
 install -o root -g root -m 0644 "$SCRIPT_DIR/deploy/hex.service" "$SERVICE_FILE"
 systemctl daemon-reload
-systemctl enable --now hex.service
+systemctl enable hex.service
+systemctl restart hex.service
 
 log "HEX is installed and enabled."
 log "Check status with: systemctl status hex"
