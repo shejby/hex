@@ -66,7 +66,7 @@ hex_install_binary() {
     printf 'Source binary is missing or empty: %s\n' "$source" >&2
     return 1
   }
-  install -o root -g root -m 0755 "$source" "$temporary"
+  install -m 0755 "$source" "$temporary"
   if [[ ! -s "$temporary" || ! -x "$temporary" ]] || ! cmp -s "$source" "$temporary"; then
     rm -f "$temporary"
     printf 'Staged HEX binary failed verification.\n' >&2
@@ -89,7 +89,7 @@ hex_restore_binary() {
       printf 'Previous HEX binary backup is missing: %s\n' "$backup" >&2
       return 1
     }
-    install -o root -g root -m 0755 "$backup" "$destination"
+    install -m 0755 "$backup" "$destination"
     [[ -s "$destination" && -x "$destination" ]] && cmp -s "$backup" "$destination"
   else
     # Keep a first-install binary in place after failure for diagnosis/retry.
