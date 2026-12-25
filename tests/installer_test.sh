@@ -14,6 +14,12 @@ source "$TMP/installer-functions.sh"
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
 
+hex_is_upgrade 1 1 || fail "existing binary and unit should be treated as an upgrade"
+if hex_is_upgrade 0 0; then fail "fresh install must not be treated as an upgrade"; fi
+if hex_is_upgrade 1 0; then fail "missing previous unit must not trigger upgrade rollback"; fi
+if hex_is_upgrade 0 1; then fail "missing previous binary must not trigger upgrade rollback"; fi
+pass "only roll back when both previous binary and unit exist"
+
 mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
 printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
 printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"
