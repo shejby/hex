@@ -10,16 +10,16 @@ import (
 )
 
 type Profile struct {
-	ID                     int64   `json:"id"`
-	Name                   string  `json:"name"`
-	ActivityFocus          string  `json:"activity_focus"`
-	DistanceUnit           string  `json:"distance_unit"`
-	Timezone               string  `json:"timezone"`
-	WeeklyRunGoal          int     `json:"weekly_run_goal"`
-	WeeklyDistanceGoalKM   float64 `json:"weekly_distance_goal_km"`
-	AnnualDistanceGoalKM   float64 `json:"annual_distance_goal_km"`
-	CreatedAt              string  `json:"created_at"`
-	UpdatedAt              string  `json:"updated_at"`
+	ID                   int64   `json:"id"`
+	Name                 string  `json:"name"`
+	ActivityFocus        string  `json:"activity_focus"`
+	DistanceUnit         string  `json:"distance_unit"`
+	Timezone             string  `json:"timezone"`
+	WeeklyRunGoal        int     `json:"weekly_run_goal"`
+	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
+	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
+	CreatedAt            string  `json:"created_at"`
+	UpdatedAt            string  `json:"updated_at"`
 }
 
 func (s *Store) GetProfile(ctx context.Context) (Profile, error) {
