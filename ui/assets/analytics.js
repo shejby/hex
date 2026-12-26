@@ -12,6 +12,28 @@
     if (numeric) td.className = "numeric";
     row.appendChild(td);
   };
+  const renderAnnualProgress = (data, profile, unit) => {
+    const year = new Intl.DateTimeFormat("en", { timeZone: data.timezone || "UTC", year: "numeric" }).format(new Date());
+    const current = (data.years || []).find((item) => item.period === year);
+    const totalKM = current ? current.distance_km : 0;
+    const total = distance(totalKM, unit);
+    const goalKM = Number(profile.annual_distance_goal_km || 0);
+    const goal = distance(goalKM, unit);
+    const remaining = Math.max(0, goal - total);
+    const percent = goal > 0 ? total / goal * 100 : 0;
+    byId("annual-year").textContent = year;
+    byId("annual-distance").textContent = number(total) + " " + unit;
+    byId("annual-goal").textContent = number(goal) + " " + unit;
+    byId("annual-progress-fill").style.width = Math.min(100, percent) + "%";
+    byId("annual-progress-track").setAttribute("aria-valuenow", String(Math.min(100, percent)));
+    byId("annual-progress-meta").textContent = goal > 0
+      ? number(remaining) + " " + unit + " to go · " + number(percent) + "% complete"
+      : "Set an annual distance goal in Settings to track progress.";
+    const milestone = goal > 0 && total < goal ? Math.min(goal, Math.ceil((total + 0.000001) / 100) * 100) : null;
+    byId("annual-progress-milestone").textContent = milestone != null
+      ? "Next milestone: " + number(milestone) + " " + unit + " · " + number(Math.max(0, milestone - total)) + " " + unit + " to go"
+      : goal > 0 ? "Annual goal reached. Great work!" : "";
+  };
   const load = async () => {
     const message = byId("running-history-message");
     const content = byId("running-history-content");
@@ -25,6 +47,7 @@
       const profile = profileResponse.ok ? await profileResponse.json() : {};
       const unit = profile.distance_unit || "km";
       const factor = unit === "mi" ? 1 / 1.609344 : 1;
+      renderAnnualProgress(data, profile, unit);
       const chart = byId("running-month-chart");
       chart.replaceChildren();
       const maxDistance = Math.max(1, ...data.months.map((month) => month.distance_km * factor));
