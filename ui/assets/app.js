@@ -555,7 +555,10 @@
   document.querySelectorAll("[data-view-target]").forEach((button) => {
     button.addEventListener("click", () => { setAppView(button.dataset.viewTarget); if (button.dataset.viewTarget === "settings") refreshIngestTokenStatus(); });
   });
-  byId("create-ingest-token").addEventListener("click", () => createIngestToken(false));
+  byId("create-ingest-token").addEventListener("click", () => {
+    if (!window.confirm("Rotate the HealthExport token? The current token will stop working immediately. Update HealthExport with the new header after it is generated.")) return;
+    createIngestToken(false);
+  });
   byId("revoke-ingest-token").addEventListener("click", async () => {
     if (!window.confirm("Revoke the active HealthExport token? Future uploads will fail until you create a new one.")) return;
     const response = await fetch("/api/ingest-token", { method: "DELETE" });
