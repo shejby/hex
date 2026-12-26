@@ -40,12 +40,16 @@ done
 hex_extract_release() {
   local archive="$1"
   local destination="$2"
-  local tmp binary_list service_list
-  local -a binary_paths service_paths
+  local tmp binary_list service_list helper_list update_service_list update_path_list tmpfiles_list
+  local -a binary_paths service_paths helper_paths update_service_paths update_path_paths tmpfiles_paths
 
   tmp="$(mktemp -d)"
   binary_list="$tmp/binary-paths.txt"
   service_list="$tmp/service-paths.txt"
+  helper_list="$tmp/helper-paths.txt"
+  update_service_list="$tmp/update-service-paths.txt"
+  update_path_list="$tmp/update-path-paths.txt"
+  tmpfiles_list="$tmp/tmpfiles-paths.txt"
   install -d -m 0700 "$destination"
 
   tar -tzf "$archive" | awk '
@@ -54,10 +58,20 @@ hex_extract_release() {
   tar -tzf "$archive" | awk '
     { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
   ' > "$service_list"
+  tar -tzf "$archive" | awk '$0 == "hex-update" { print $0 }' > "$helper_list"
+  tar -tzf "$archive" | awk '$0 == "hex-update.service" { print $0 }' > "$update_service_list"
+  tar -tzf "$archive" | awk '$0 == "hex-update.path" { print $0 }' > "$update_path_list"
+  tar -tzf "$archive" | awk '$0 == "hex-update-tmpfiles.conf" { print $0 }' > "$tmpfiles_list"
 
   mapfile -t binary_paths < "$binary_list"
   mapfile -t service_paths < "$service_list"
-  if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 )); then
+  mapfile -t helper_paths < "$helper_list"
+  mapfile -t update_service_paths < "$update_service_list"
+  mapfile -t update_path_paths < "$update_path_list"
+  mapfile -t tmpfiles_paths < "$tmpfiles_list"
+  if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 ||
+        ${#helper_paths[@]} != 1 || ${#update_service_paths[@]} != 1 ||
+        ${#update_path_paths[@]} != 1 || ${#tmpfiles_paths[@]} != 1 )); then
     rm -rf "$tmp"
     printf 'Release archive must contain exactly one HEX binary and one systemd unit.\n' >&2
     return 1
@@ -65,6 +79,10 @@ hex_extract_release() {
 
   HEX_EXTRACTED_BINARY_ENTRY="${binary_paths[0]}"
   HEX_EXTRACTED_SERVICE_ENTRY="${service_paths[0]}"
+  HEX_EXTRACTED_UPDATE_HELPER="${helper_paths[0]}"
+  HEX_EXTRACTED_UPDATE_SERVICE="${update_service_paths[0]}"
+  HEX_EXTRACTED_UPDATE_PATH="${update_path_paths[0]}"
+  HEX_EXTRACTED_UPDATE_TMPFILES="${tmpfiles_paths[0]}"
   for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; do
     case "$entry" in
       /*|..|../*|*/..|*/../*)
@@ -75,7 +93,7 @@ hex_extract_release() {
     esac
   done
 
-  if ! tar -xzf "$archive" -C "$destination" -- "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; then
+  if ! tar -xzf "$archive" -C "$destination" -- "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY" "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; then
     rm -rf "$tmp"
     return 1
   fi
@@ -91,7 +109,23 @@ hex_extract_release() {
     printf 'Extracted HEX systemd unit is missing or empty.\n' >&2
     return 1
   }
-  chmod 0755 "$HEX_EXTRACTED_BINARY"
+  for required in "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
+    [[ -f "$required" && -s "$required" ]] || {
+      printf 'Extracted HEX update agent file is missing or empty.\\n' >&2
+      return 1
+    }
+  done
+  chmod 0755 "$HEX_EXTRACTED_BINARY" "$HEX_EXTRACTED_UPDATE_HELPER"
+}
+
+hex_install_update_agent() {
+  local source="$1"
+  install -d -o root -g root -m 0755 /usr/local/libexec
+  install -o root -g root -m 0750 "$source/hex-update" /usr/local/libexec/hex-update
+  install -o root -g root -m 0644 "$source/hex-update.service" /etc/systemd/system/hex-update.service
+  install -o root -g root -m 0644 "$source/hex-update.path" /etc/systemd/system/hex-update.path
+  install -o root -g root -m 0644 "$source/hex-update-tmpfiles.conf" /etc/tmpfiles.d/hex-update.conf
+  systemd-tmpfiles --create /etc/tmpfiles.d/hex-update.conf
 }
 
 hex_install_binary() {
@@ -296,8 +330,14 @@ command -v systemctl >/dev/null 2>&1 || die "systemd is required."
 
 log "Installing download and verification tools..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl coreutils tar
+if [[ "${HEX_INSTALLER_SKIP_PREREQS:-0}" != "1" ]]; then
+  apt-get update
+  apt-get install -y --no-install-recommends ca-certificates curl coreutils tar util-linux
+else
+  for tool in curl sha256sum tar flock; do
+    command -v "$tool" >/dev/null 2>&1 || die "Required update tool is missing: $tool"
+  done
+fi
 
 ARCH="$(uname -m)"
 case "$ARCH" in
@@ -374,8 +414,10 @@ fi
 hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
 log "Installed binary verified: $(sha256sum "$BIN_DIR/hex" | awk '{print $1}')"
 install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
+hex_install_update_agent "$EXTRACT_DIR"
 
 systemctl daemon-reload
+systemctl enable --now hex-update.path
 systemctl enable hex.service
 systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
