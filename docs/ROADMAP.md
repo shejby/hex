@@ -16,12 +16,13 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 - [x] Inspect and document the observed HealthExport JSON structure.
 - [x] Add a version-tolerant full-export decoder and validation rules.
-- [ ] Add request and file-size limits.
-- [ ] Add a private data-directory configuration.
+- [x] Enforce HTTP import request and file-size limits.
+- [x] Configure a private runtime data directory.
 - [x] Preserve accepted source documents by SHA-256 digest.
 - [x] Add initial SQLite schema and versioned migrations.
-- [ ] Record import history and clear error states.
+- [x] Persist import history and return clear request errors.
 - [x] Test identical-import idempotency using synthetic fixtures only.
+- [x] Add the shared HTTP import endpoint.
 
 ## 2. Read API
 

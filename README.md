@@ -27,7 +27,7 @@ These are initial design choices, not a promise to add every component immediate
 
 ## Status
 
-The Go service, HealthExport decoder, and first SQLite-backed persistence layer are in place. The store preserves exact source documents in a private SHA-256-addressed archive and records import metadata and workout records. The HTTP import endpoint, read APIs, and UI are still to come.
+HEX can accept HealthExport full-export JSON through `POST /api/imports`. The endpoint applies a 16 MiB request limit, validates the export using the shared decoder, preserves the exact source document in the private archive, and indexes supported workouts in SQLite. Identical source documents return the original import record instead of being processed twice. Read APIs and the UI are next.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
@@ -48,9 +48,19 @@ Run the server:
 go run ./cmd/hex
 ```
 
-By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. The health endpoint is available at `GET /healthz`.
+By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. Set `HEX_DATA_DIR` to change the runtime data directory; it defaults to `./data`. The health endpoint is available at `GET /healthz`. Build metadata is available through `GET /metrics` as the Prometheus gauge `hex_build_info`. Run `/opt/hex/bin/hex --version` to print the embedded version, commit, and build time. Release builds receive these values from GitHub Actions linker flags; local builds identify themselves as `dev`.
 
-The default loopback binding is intentional: this initial server has no authentication and must not be exposed directly to an untrusted network.
+Import a HealthExport full-export file:
+
+```sh
+curl -X POST http://127.0.0.1:8080/api/imports \
+  -H 'Content-Type: application/json' \
+  --data-binary @health-export.json
+```
+
+A new import returns `201 Created`; an identical document returns `200 OK` with `duplicate: true`. The response contains only the import ID, SHA-256 digest, duplicate flag, and workout count. The endpoint does not log or return the submitted health data.
+
+The default loopback binding is intentional: this initial server has no built-in authentication and must not be exposed directly to an untrusted network.
 
 ## Deployment on Debian 13
 
@@ -69,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/shejby/hex/main/install.sh -o insta
 sudo bash install.sh
 ```
 
-The installer downloads the latest stable tagged release for `linux/amd64` or `linux/arm64` and verifies its SHA-256 checksum before installing. Pin a release with `sudo HEX_VERSION=v0.1.0 bash install.sh`.
+The installer downloads the latest stable tagged release for `linux/amd64` or `linux/arm64` and verifies its SHA-256 checksum before installing. Pin a release with `sudo HEX_VERSION=v0.2.0 bash install.sh`.
 
 The installer is intended to be safe to re-run for both fresh installs and upgrades: it preserves `/opt/hex/config/hex.env` and application data. It verifies the new binary before replacing the old one and checks that the service starts successfully.
 
@@ -81,7 +91,7 @@ journalctl -u hex -f
 curl http://127.0.0.1:8080/healthz
 ```
 
-The default environment file sets `HEX_ADDR=127.0.0.1:8080`. Edit `/opt/hex/config/hex.env` to change it, then run `sudo systemctl restart hex`. Keep the service on loopback unless a trusted reverse proxy or private-network access control protects it.
+The default environment file sets `HEX_ADDR=127.0.0.1:8080`. The data directory defaults to `/opt/hex/data` under the systemd working directory. Keep the service on loopback unless a trusted reverse proxy or private-network access control protects it.
 
 Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The installer does not configure Nginx, TLS, firewall rules, or backups.
 

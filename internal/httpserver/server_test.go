@@ -1,17 +1,53 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/shejby/hex/internal/healthimport"
+	"github.com/shejby/hex/internal/storage"
 )
+
+const syntheticExport = `{
+  "export_date": "2001-02-03T04:05:06Z",
+  "date_range": {
+    "start": "2001-02-01T00:00:00Z",
+    "end": "2001-02-04T00:00:00Z"
+  },
+  "metrics": [],
+  "workouts": [
+    {
+      "id": "synthetic-api-workout-001",
+      "type": "running",
+      "start_date": "2001-02-03T03:00:00Z",
+      "end_date": "2001-02-03T03:30:00Z"
+    }
+  ]
+}`
+
+type fakeImporter struct {
+	result storage.ImportResult
+	err    error
+	called bool
+	doc    healthimport.Document
+}
+
+func (f *fakeImporter) Import(_ context.Context, doc healthimport.Document) (storage.ImportResult, error) {
+	f.called = true
+	f.doc = doc
+	return f.result, f.err
+}
 
 func TestHealth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
-	New().ServeHTTP(rec, req)
+	New(nil).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -42,7 +78,7 @@ func TestHealthRejectsOtherMethods(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
-	New().ServeHTTP(rec, req)
+	New(nil).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -53,9 +89,136 @@ func TestUnknownRoute(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/not-found", nil)
 	rec := httptest.NewRecorder()
 
-	New().ServeHTTP(rec, req)
+	New(nil).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestImportCreated(t *testing.T) {
+	importer := &fakeImporter{result: storage.ImportResult{
+		ID: 7, SHA256: strings.Repeat("a", 64), WorkoutCount: 1,
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(syntheticExport))
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if !importer.called || len(importer.doc.Workouts) != 1 {
+		t.Fatal("expected decoded document to be passed to importer")
+	}
+	var body storage.ImportResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if body.ID != 7 || body.WorkoutCount != 1 || body.Duplicate {
+		t.Fatalf("unexpected response: %+v", body)
+	}
+}
+
+func TestImportDuplicateReturnsOK(t *testing.T) {
+	importer := &fakeImporter{result: storage.ImportResult{
+		ID: 7, SHA256: strings.Repeat("b", 64), Duplicate: true, WorkoutCount: 1,
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(syntheticExport))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestImportRejectsWrongContentType(t *testing.T) {
+	importer := &fakeImporter{}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(syntheticExport))
+	req.Header.Set("Content-Type", "text/plain")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnsupportedMediaType || importer.called {
+		t.Fatalf("status = %d, called = %t", rec.Code, importer.called)
+	}
+}
+
+func TestImportRejectsInvalidJSON(t *testing.T) {
+	importer := &fakeImporter{}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader("{"))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest || importer.called {
+		t.Fatalf("status = %d, called = %t", rec.Code, importer.called)
+	}
+}
+
+func TestImportEnforcesBodyLimit(t *testing.T) {
+	importer := &fakeImporter{}
+	body := strings.Repeat(" ", int(maxImportBytes)+1)
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge || importer.called {
+		t.Fatalf("status = %d, called = %t", rec.Code, importer.called)
+	}
+}
+
+func TestImportStorageFailureDoesNotLeakDetails(t *testing.T) {
+	importer := &fakeImporter{err: errors.New("private filesystem path")}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(syntheticExport))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	New(importer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "private filesystem path") {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestImportUnavailableStore(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(syntheticExport))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	New(nil).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+func TestMetricsExposeBuildInfo(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	rec := httptest.NewRecorder()
+
+	New(nil).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/plain; version=0.0.4; charset=utf-8" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	for _, want := range []string{
+		"# TYPE hex_build_info gauge",
+		`hex_build_info{version="dev",commit="unknown",build_time="unknown"} 1`,
+	} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("metrics response does not contain %q: %s", want, rec.Body.String())
+		}
 	}
 }
