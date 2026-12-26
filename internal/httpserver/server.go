@@ -15,7 +15,7 @@ import (
 	"github.com/shejby/hex/internal/storage"
 )
 
-const maxImportBytes int64 = 16 << 20
+const maxImportBytes int64 = 512 << 20
 
 type Importer interface {
 	Import(context.Context, healthimport.Document) (storage.ImportResult, error)
@@ -37,6 +37,10 @@ type IngestTokenStore interface {
 	HasIngestToken(context.Context, int64) (bool, error)
 	RevokeIngestToken(context.Context, int64) error
 	ResolveIngestToken(context.Context, string) (int64, error)
+}
+
+type StreamingImporter interface {
+	ImportReader(context.Context, int64, io.Reader, int64) (storage.ImportResult, error)
 }
 
 type ProfileImporter interface {
@@ -147,26 +151,43 @@ func importDocument(importer Importer) http.HandlerFunc {
 			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 			return
 		}
+		if streaming, ok := importer.(StreamingImporter); ok {
+			result, err := streaming.ImportReader(r.Context(), 1, r.Body, maxImportBytes)
+			writeImportResponse(w, result, err)
+			return
+		}
 		doc, err := healthimport.Decode(r.Body, maxImportBytes)
 		if err != nil {
-			if errors.Is(err, healthimport.ErrTooLarge) {
-				writeError(w, http.StatusRequestEntityTooLarge, "health export exceeds the 16 MiB request limit")
-				return
-			}
-			writeError(w, http.StatusBadRequest, "invalid or unsupported health export")
+			writeImportError(w, err)
 			return
 		}
 		result, err := importer.Import(r.Context(), doc)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not store health export")
-			return
-		}
-		status := http.StatusCreated
-		if result.Duplicate {
-			status = http.StatusOK
-		}
-		writeJSON(w, status, result)
+		writeImportResponse(w, result, err)
 	}
+}
+
+func writeImportResponse(w http.ResponseWriter, result storage.ImportResult, err error) {
+	if err != nil {
+		writeImportError(w, err)
+		return
+	}
+	status := http.StatusCreated
+	if result.Duplicate {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, result)
+}
+
+func writeImportError(w http.ResponseWriter, err error) {
+	if errors.Is(err, healthimport.ErrTooLarge) {
+		writeError(w, http.StatusRequestEntityTooLarge, "health export exceeds the 512 MiB request limit")
+		return
+	}
+	if errors.Is(err, healthimport.ErrInvalidJSON) || errors.Is(err, healthimport.ErrUnsupportedFormat) || errors.Is(err, healthimport.ErrInvalidDocument) {
+		writeError(w, http.StatusBadRequest, "invalid or unsupported health export")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "could not store health export")
 }
 
 func listImports(reader Reader) http.HandlerFunc {
