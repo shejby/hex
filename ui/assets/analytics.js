@@ -49,25 +49,60 @@
       const unit = profile.distance_unit || "km";
       const factor = unit === "mi" ? 1 / 1.609344 : 1;
       renderAnnualProgress(data, profile, unit);
-      const chart = byId("running-month-chart");
-      chart.replaceChildren();
-      const maxDistance = Math.max(1, ...data.months.map((month) => month.distance_km * factor));
+      const renderHistoryChart = (chartId, items, labelFor, description) => {
+        const chart = byId(chartId);
+        chart.replaceChildren();
+        const values = items.map((item) => distance(item.distance_km, unit));
+        const maxValue = Math.max(1, ...values);
+        const step = Math.max(1, Math.ceil(maxValue / 4 / 5) * 5);
+        const axisMax = step * 4;
+        const axis = document.createElement("div");
+        axis.className = "history-chart-axis";
+        axis.setAttribute("aria-hidden", "true");
+        for (let tick = 4; tick >= 0; tick -= 1) {
+          const label = document.createElement("span");
+          label.textContent = number(step * tick);
+          axis.appendChild(label);
+        }
+        const plot = document.createElement("div");
+        plot.className = "history-chart-plot";
+        plot.style.setProperty("--chart-ticks", "5");
+        const grid = document.createElement("div");
+        grid.className = "history-chart-grid";
+        const bars = document.createElement("div");
+        bars.className = "history-chart-bars";
+        for (const item of items) {
+          const value = distance(item.distance_km, unit);
+          const column = document.createElement("div");
+          column.className = "history-chart-column";
+          const bar = document.createElement("span");
+          bar.className = "history-chart-bar";
+          bar.style.height = Math.max(value > 0 ? 1 : 0, value / axisMax * 100) + "%";
+          bar.title = labelFor(item) + ": " + number(value) + " " + unit + " · " + item.runs + " runs";
+          const label = document.createElement("small");
+          label.textContent = labelFor(item);
+          column.append(bar, label);
+          bars.appendChild(column);
+        }
+        plot.append(grid, bars);
+        chart.append(axis, plot);
+        chart.setAttribute("aria-label", description + ". Vertical axis: distance in " + unit + ".");
+      };
+      renderHistoryChart("running-month-chart", data.months, (item) => monthLabel(item.period), "Monthly running distance");
+      const quarters = new Map();
       for (const month of data.months) {
-        const column = document.createElement("div");
-        column.className = "running-month";
-        const barArea = document.createElement("div");
-        barArea.className = "running-month-bars";
-        const bar = document.createElement("span");
-        bar.className = "running-month-bar";
-        const value = month.distance_km * factor;
-        bar.style.height = Math.max(1, value / maxDistance * 100) + "%";
-        bar.title = monthLabel(month.period) + ": " + number(value) + " " + unit + " · " + month.runs + " runs";
-        barArea.appendChild(bar);
-        const label = document.createElement("small");
-        label.textContent = monthLabel(month.period);
-        column.append(barArea, label);
-        chart.appendChild(column);
+        const year = Number(month.period.slice(0, 4));
+        const monthNumber = Number(month.period.slice(5, 7));
+        const quarter = Math.floor((monthNumber - 1) / 3) + 1;
+        const key = year + "-Q" + quarter;
+        const aggregate = quarters.get(key) || { period: key, distance_km: 0, runs: 0 };
+        aggregate.distance_km += Number(month.distance_km) || 0;
+        aggregate.runs += Number(month.runs) || 0;
+        quarters.set(key, aggregate);
       }
+      const quarterItems = [...quarters.values()];
+      renderHistoryChart("running-quarter-chart", quarterItems, (item) => item.period, "Quarterly running distance");
+      renderHistoryChart("running-year-chart", data.years, (item) => item.period, "Yearly running distance");
       const rows = byId("running-year-rows");
       rows.replaceChildren();
       for (const year of [...data.years].reverse()) {
