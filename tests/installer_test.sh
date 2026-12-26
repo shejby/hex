@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 
-bash -n "$ROOT/install.sh" "$ROOT/deploy/hex-update" || {
+bash -n "$ROOT/install.sh" && bash -n "$ROOT/deploy/hex-update" || {
   printf 'FAIL: installer or updater has invalid Bash syntax\n' >&2
   exit 1
 }
