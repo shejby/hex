@@ -100,10 +100,9 @@ Linux runtime layout:
 /opt/hex/data/
   hex.db
   imports/
-  backups/
 ```
 
-The database and source archive are private runtime data, outside the repository. The archive is content-addressed by SHA-256 and stores exact accepted source bytes.
+The database and source archive are private runtime data, outside the repository. The archive is content-addressed by SHA-256 and stores exact accepted source bytes. The database and source files use mode `0600`; storage directories must not grant access to other users. Backups are stored separately and include both the database and source archive; see [Backup and restore](BACKUP_RESTORE.md).
 
 ## Build metadata
 
@@ -126,8 +125,8 @@ Serve the static UI from Nginx when the optional UI package is installed. The UI
 9. Review every test fixture and sample payload before a public push.
 10. Treat screenshots, debug output, crash reports, and CI artifacts as potential data leaks.
 
-## Deployment
+## Deployment and runtime configuration
 
-The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the loopback-only Go service. See [the Nginx deployment guide](deployment/nginx.md).
+The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the Go service. The default listener is `127.0.0.1:8080`. Listener and data-directory environment variables are validated at startup, and non-loopback listeners produce a warning because the API has no general authentication. See [Operations](OPERATIONS.md) and [the Nginx deployment guide](deployment/nginx.md).
 
-Backups must include both the database and source archive, be access-controlled, and have a documented restore procedure.
+Backups must include both the database and source archive, be access-controlled, and have a documented restore procedure. The operational request log records only method, route template, response status, and duration; it omits URLs, query strings, client addresses, headers, and request/response bodies.
