@@ -28,7 +28,11 @@ type Reader interface {
 	GetWorkout(context.Context, int64) (storage.WorkoutDetail, error)
 }
 
-type WorkoutCSVExporter interface {\n\tWriteWorkoutsCSV(context.Context, io.Writer, string, string) (int64, error)\n}\n\ntype ProfileStore interface {
+type WorkoutCSVExporter interface {
+	WriteWorkoutsCSV(context.Context, io.Writer, string, string) (int64, error)
+}
+
+type ProfileStore interface {
 	GetProfile(context.Context) (storage.Profile, error)
 	UpdateProfile(context.Context, storage.Profile) (storage.Profile, error)
 }
