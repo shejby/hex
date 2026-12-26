@@ -2,7 +2,6 @@ package httpserver
 
 import (
 	"net/http"
-	"context"
 )
 
 func completeOnboarding(source any) http.HandlerFunc {
