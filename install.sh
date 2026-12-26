@@ -113,16 +113,16 @@ hex_extract_release() {
     printf 'Extracted HEX systemd unit is missing or empty.\n' >&2
     return 1
   }
+  HEX_EXTRACTED_UPDATE_HELPER="$destination/$HEX_EXTRACTED_UPDATE_HELPER"
+  HEX_EXTRACTED_UPDATE_SERVICE="$destination/$HEX_EXTRACTED_UPDATE_SERVICE"
+  HEX_EXTRACTED_UPDATE_PATH="$destination/$HEX_EXTRACTED_UPDATE_PATH"
+  HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
   for required in "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
     [[ -f "$required" && -s "$required" ]] || {
       printf 'Extracted HEX update agent file is missing or empty.\\n' >&2
       return 1
     }
   done
-  HEX_EXTRACTED_UPDATE_HELPER="$destination/$HEX_EXTRACTED_UPDATE_HELPER"
-  HEX_EXTRACTED_UPDATE_SERVICE="$destination/$HEX_EXTRACTED_UPDATE_SERVICE"
-  HEX_EXTRACTED_UPDATE_PATH="$destination/$HEX_EXTRACTED_UPDATE_PATH"
-  HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
   chmod 0755 "$HEX_EXTRACTED_BINARY" "$HEX_EXTRACTED_UPDATE_HELPER"
 }
 
