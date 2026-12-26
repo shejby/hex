@@ -74,7 +74,7 @@
     if (!response.ok) throw new Error(payload.error || "Could not finish setup.");
     if (currentProfile) currentProfile.onboarding_complete = true;
     showMainApp();
-    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
     profileForm.addEventListener("submit", async (event) => {
@@ -491,7 +491,7 @@
       showResult(message + " Import ID: " + payload.id + ".");
       state.imports.offset = 0;
       state.workouts.offset = 0;
-      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords()]);
+      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
@@ -593,6 +593,36 @@
       byId("running-record-duration-date").textContent = records.longest_duration_date ? formatDate(records.longest_duration_date) : "No duration data";
     } catch (_recordsError) {
       byId("running-record-count").textContent = "All-time records are temporarily unavailable.";
+    }
+  };
+
+  const loadRunningEfforts = async () => {
+    const message = byId("running-efforts-message");
+    const wrap = byId("running-efforts-wrap");
+    const rows = byId("running-efforts-rows");
+    try {
+      const [efforts, profile] = await Promise.all([
+        requestJSON("/api/running/efforts"),
+        requestJSON("/api/profile")
+      ]);
+      const unit = profile.distance_unit || "km";
+      rows.replaceChildren();
+      for (const effort of efforts) {
+        const row = document.createElement("tr");
+        appendCell(row, effort.label);
+        appendCell(row, durationLabel(effort.duration_seconds), "numeric");
+        const paceSeconds = Math.round(effort.pace_seconds_per_km * (unit === "mi" ? 1.609344 : 1));
+        const pace = Math.floor(paceSeconds / 60) + ":" + String(paceSeconds % 60).padStart(2, "0") + " / " + unit;
+        appendCell(row, pace, "numeric");
+        appendCell(row, formatDate(effort.date));
+        rows.appendChild(row);
+      }
+      wrap.hidden = efforts.length === 0;
+      message.hidden = efforts.length > 0;
+      if (efforts.length === 0) message.textContent = "No complete GPS efforts found yet. Routes need timestamped location samples.";
+    } catch (_error) {
+      wrap.hidden = true;
+      message.textContent = "Best efforts are temporarily unavailable.";
     }
   };
 
