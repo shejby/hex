@@ -267,3 +267,27 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .settings-nav { display:grid; grid-template-columns:1fr 1fr; }
   .settings-nav button { padding:0 8px; font-size:11px; }
 }
+
+
+/* In-application update controls */
+.update-settings-panel { padding:28px 30px; }
+.update-version-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:22px 0 16px; }
+.update-version-grid > div { display:grid; gap:7px; padding:15px 16px; border:1px solid var(--line); border-radius:9px; background:#f8faf7; }
+.update-version-grid span { color:var(--muted); font-size:11px; }
+.update-version-grid strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.update-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.update-actions button { width:auto; }
+.update-release { margin-top:20px; padding:17px 18px; border:1px solid var(--line); border-radius:10px; background:#fbfcfa; }
+.update-release-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.update-release-heading a { color:var(--green); font-size:12px; font-weight:650; }
+.update-release > p { margin:8px 0 0; }
+.update-release pre { max-height:320px; overflow:auto; margin:14px 0 0; color:var(--ink); font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.update-status-message { margin:16px 0 0; padding:12px 14px; border-radius:8px; background:#eef5ef; color:#285d43; font-size:12px; line-height:1.55; }
+.update-status-message.error, #update-message.error { color:#8e3d35; background:#fbefed; }
+@media (max-width:650px) {
+  .update-settings-panel { padding:22px 18px; }
+  .update-version-grid { grid-template-columns:1fr; }
+  .update-actions { flex-direction:column; }
+  .update-actions button { width:100%; }
+  .update-release-heading { align-items:flex-start; flex-direction:column; }
+}
