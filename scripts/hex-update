@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+if (( $# != 0 )); then
+  printf '[hex-update] This helper accepts no arguments.\\n' >&2
+  exit 2
+fi
+
 readonly REQUEST_FILE="/run/hex-update/request"
 readonly STATUS_DIR="/var/lib/hex-update"
 readonly STATUS_FILE="$STATUS_DIR/status.json"
