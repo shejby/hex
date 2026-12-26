@@ -559,6 +559,26 @@
       byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
       byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
       renderRunningChart(summary.weeks.slice(-12), factor, unit);
+      try {
+        const records = await requestJSON("/api/running/records");
+        byId("running-record-count").textContent = records.total_runs + " recorded runs";
+        byId("running-record-distance").textContent = records.longest_distance_km == null
+          ? "—" : formatNumber(records.longest_distance_km * factor, 2) + " " + unit;
+        byId("running-record-distance-date").textContent = records.longest_distance_date ? formatDate(records.longest_distance_date) : "No distance data";
+        if (records.fastest_pace_seconds_per_km == null) {
+          byId("running-record-pace").textContent = "—";
+          byId("running-record-pace-date").textContent = "No pace data";
+        } else {
+          const paceSeconds = Math.round(records.fastest_pace_seconds_per_km * (unit === "mi" ? 1.609344 : 1));
+          byId("running-record-pace").textContent = Math.floor(paceSeconds / 60) + ":" + String(paceSeconds % 60).padStart(2, "0") + " / " + unit;
+          byId("running-record-pace-date").textContent = formatDate(records.fastest_pace_date);
+        }
+        byId("running-record-duration").textContent = records.longest_duration_seconds == null
+          ? "—" : durationLabel(records.longest_duration_seconds);
+        byId("running-record-duration-date").textContent = records.longest_duration_date ? formatDate(records.longest_duration_date) : "No duration data";
+      } catch (_recordsError) {
+        byId("running-record-count").textContent = "All-time records are temporarily unavailable.";
+      }
       message.hidden = true;
       content.hidden = false;
     } catch (error) {
