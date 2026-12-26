@@ -45,7 +45,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Show import history and status from read APIs.
 - [x] Show a date-filterable, paginated workout list.
 - [x] Show workout details.
-- [ ] Add basic weekly and time-series summaries.
+- [x] Add weekly running goals, streaks, and a four-week moving average.
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
 - [x] Publish the UI as a separate archive with the backend release version.
 

@@ -15,3 +15,8 @@ echo "UI checks passed."
 grep -Fq 'id="workout-detail-section"' ui/index.html
 grep -Fq '"/api/workouts/"' ui/assets/app.js
 grep -Fq 'Coordinates are not displayed' ui/assets/app.js
+
+grep -Fq 'id="running-dashboard-content"' ui/index.html
+grep -Fq '"/api/running/summary"' ui/assets/app.js
+grep -Fq 'Weeks with at least 2 runs' ui/index.html
+grep -Fq '4-week average' ui/index.html
