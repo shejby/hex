@@ -28,7 +28,7 @@ type Reader interface {
 	GetWorkout(context.Context, int64) (storage.WorkoutDetail, error)
 }
 
-type ProfileStore interface {
+type WorkoutCSVExporter interface {\n\tWriteWorkoutsCSV(context.Context, io.Writer, string, string) (int64, error)\n}\n\ntype ProfileStore interface {
 	GetProfile(context.Context) (storage.Profile, error)
 	UpdateProfile(context.Context, storage.Profile) (storage.Profile, error)
 }
@@ -101,7 +101,7 @@ func newWithUpdateManager(importer Importer, updates UpdateManager) http.Handler
 	mux.HandleFunc("DELETE /api/ingest-token", revokeIngestToken(tokens, profiles))
 	mux.HandleFunc("POST /api/ingest", ingestDocument(tokens, profileImporter, reader, profiles))
 	mux.HandleFunc("GET /api/imports", listImports(reader))
-	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
+	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))\n\tmux.HandleFunc("GET /api/workouts/export.csv", exportWorkoutsCSV(importer))
 	mux.HandleFunc("GET /api/workouts/{id}", getWorkout(reader))
 	mux.HandleFunc("GET /api/running/summary", runningSummary(reader, profiles))
 	mux.HandleFunc("GET /api/running/records", runningRecords(reader))
