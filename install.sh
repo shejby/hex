@@ -8,6 +8,7 @@ DATA_DIR="$APP_DIR/data"
 LOG_DIR="$APP_DIR/logs"
 UI_DIR="/var/www/hex"
 ADD_UI=0
+SKIP_UI=0
 SERVICE_FILE="/etc/systemd/system/hex.service"
 REPO="shejby/hex"
 RELEASE_BASE="https://github.com/$REPO/releases/download"
@@ -24,9 +25,11 @@ IS_UPGRADE=0
 for arg in "$@"; do
   case "$arg" in
     --add-ui) ADD_UI=1 ;;
+    --no-ui) SKIP_UI=1 ;;
     -h|--help)
-      printf "Usage: sudo bash install.sh [--add-ui]\n"
-      printf "  --add-ui  Also install the version-matched UI and configure Nginx.\n"
+      printf "Usage: sudo bash install.sh [--add-ui] [--no-ui]\n"
+      printf "  --add-ui  Install the UI on a fresh install.\n"
+      printf "  --no-ui    Skip UI installation/update.\n"
       exit 0
       ;;
     *) printf "[hex-install] ERROR: Unknown argument: %s\n" "$arg" >&2; exit 2 ;;
@@ -319,14 +322,10 @@ CHECKSUMS="$TMP_DIR/checksums.txt"
 log "Downloading HEX $RELEASE_VERSION for linux/$ASSET_ARCH..."
 curl --fail --silent --show-error --location "$BASE_URL/$ASSET" -o "$ARCHIVE"
 curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHECKSUMS"
-UPDATE_HELPER="$TMP_DIR/hex-update"
-curl --fail --silent --show-error --location "$BASE_URL/hex-update" -o "$UPDATE_HELPER"
 (
   cd "$TMP_DIR"
   grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || die "No checksum entry for $ASSET."
   sha256sum --check --status expected-checksum.txt || die "SHA-256 verification failed for $ASSET."
-  grep -E "^[a-fA-F0-9]{64}[[:space:]]+\\*?hex-update$" "$CHECKSUMS" > expected-update-checksum.txt || die "No checksum entry for hex-update."
-  sha256sum --check --status expected-update-checksum.txt || die "SHA-256 verification failed for hex-update."
 )
 # Extract the verified release archive using the tested helper. It accepts
 # root-level and prefixed archive paths, and rejects ambiguous or unsafe entries.
@@ -388,8 +387,10 @@ if ! hex_wait_for_health http://127.0.0.1:8080/healthz 20; then
 fi
 
 log "HEX $RELEASE_VERSION installed successfully."
-install -o root -g root -m 0755 "$UPDATE_HELPER" /usr/local/bin/hex-update
-log "Installed update command: sudo hex-update"
+
+if [[ -f "$UI_DIR/index.html" && "$SKIP_UI" -eq 0 ]]; then
+  ADD_UI=1
+fi
 
 if (( ADD_UI )); then
   UI_ASSET="hex-ui-$RELEASE_VERSION.tar.gz"
