@@ -79,12 +79,12 @@ To update only the backend, use `sudo hex-update --no-ui`. Updates are explicit 
 
 For a fresh installation without a local checkout, download and verify the installer from the latest release:
 
-\`\`\`sh
+```sh
 curl -fsSLo /tmp/hex-install.sh https://github.com/shejby/hex/releases/latest/download/hex-install.sh
 curl -fsSLo /tmp/hex-checksums.txt https://github.com/shejby/hex/releases/latest/download/checksums.txt
 (cd /tmp && grep -E '^[a-fA-F0-9]{64}[[:space:]]+\*?hex-install.sh$' hex-checksums.txt > hex-installer-checksum.txt && sha256sum --check hex-installer-checksum.txt)
 sudo bash /tmp/hex-install.sh --add-ui
-\`\`\`
+```
 
 Useful commands:
 
