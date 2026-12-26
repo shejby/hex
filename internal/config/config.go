@@ -52,6 +52,13 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if absoluteDataDir == string(filepath.Separator) {
 		return Config{}, errors.New("HEX_DATA_DIR must not be the filesystem root")
 	}
+	workingDir, err := os.Getwd()
+	if err != nil {
+		return Config{}, fmt.Errorf("HEX_DATA_DIR: resolve working directory: %w", err)
+	}
+	if absoluteDataDir == filepath.Clean(workingDir) {
+		return Config{}, errors.New("HEX_DATA_DIR must be a dedicated directory, not the application working directory")
+	}
 
 	return Config{
 		Addr:     addr,
