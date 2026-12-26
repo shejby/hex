@@ -312,3 +312,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .history-chart-column { min-width:19px; }
   .history-chart-column small { font-size:7px; }
 }
+
+/* The settings sub-navigation must remain hidden outside the Settings view. */
+.settings-nav[hidden] { display:none; }
