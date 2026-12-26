@@ -118,6 +118,16 @@
             </div>
             <p class="muted" id="running-record-count"></p>
           </div>
+          <div class="panel running-efforts-panel">
+            <div class="panel-heading"><div><h3>Best efforts</h3><p class="muted">Fastest GPS-measured time over each distance · elapsed time between route samples</p></div></div>
+            <div id="running-efforts-message" class="inline-message">Loading best efforts…</div>
+            <div class="table-wrap" id="running-efforts-wrap" hidden>
+              <table class="data-table">
+                <thead><tr><th>Distance</th><th>Time</th><th>Avg. pace</th><th>Date</th></tr></thead>
+                <tbody id="running-efforts-rows"></tbody>
+              </table>
+            </div>
+          </div>
           <div class="panel running-chart-panel"><div class="panel-heading"><div><h3>Weekly distance</h3><p class="muted">Last 12 weeks · rolling average over 4 weeks</p></div></div><div id="running-chart" class="running-chart" role="img" aria-label="Weekly running distance chart"></div><div class="running-legend"><span>Distance</span><span class="average-key">4-week average</span></div></div>
           <div class="panel running-history-panel">
             <div class="panel-heading"><div><h3>Training history</h3><p class="muted">Monthly distance and consistency · all recorded years</p></div></div>
