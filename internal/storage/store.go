@@ -61,14 +61,14 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 	if err := os.MkdirAll(databaseDir, 0700); err != nil {
 		return nil, fmt.Errorf("create database directory: %w", err)
 	}
-	if err := os.Chmod(databaseDir, 0700); err != nil {
-		return nil, fmt.Errorf("secure database directory: %w", err)
+	if err := ensurePrivateDirectory(databaseDir); err != nil {
+		return nil, fmt.Errorf("database directory is not private: %w", err)
 	}
 	if err := os.MkdirAll(archiveDir, 0700); err != nil {
 		return nil, fmt.Errorf("create archive directory: %w", err)
 	}
-	if err := os.Chmod(archiveDir, 0700); err != nil {
-		return nil, fmt.Errorf("secure archive directory: %w", err)
+	if err := ensurePrivateDirectory(archiveDir); err != nil {
+		return nil, fmt.Errorf("archive directory is not private: %w", err)
 	}
 
 	db, err := sql.Open("sqlite", databasePath)
@@ -133,6 +133,20 @@ func (s *Store) migrate(ctx context.Context) error {
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit schema migration %d: %w", migration.version, err)
 		}
+	}
+	return nil
+}
+
+func ensurePrivateDirectory(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("path is not a directory")
+	}
+	if info.Mode().Perm()&0007 != 0 {
+		return errors.New("directory permissions must not grant access to other users")
 	}
 	return nil
 }
