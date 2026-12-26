@@ -34,9 +34,13 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 || updated.OnboardingComplete {
 		t.Fatalf("unexpected update: %+v", updated)
 	}
-	if err := store.CompleteOnboarding(context.Background()); err != nil { t.Fatal(err) }
+	if err := store.CompleteOnboarding(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	completed, err := store.GetProfile(context.Background())
-	if err != nil || !completed.OnboardingComplete { t.Fatalf("onboarding completion=%t err=%v", completed.OnboardingComplete, err) }
+	if err != nil || !completed.OnboardingComplete {
+		t.Fatalf("onboarding completion=%t err=%v", completed.OnboardingComplete, err)
+	}
 	p.Timezone = "not/a-timezone"
 	if _, err := store.UpdateProfile(context.Background(), p); err == nil {
 		t.Fatal("expected invalid timezone")
