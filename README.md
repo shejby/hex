@@ -48,7 +48,7 @@ Run the server:
 go run ./cmd/hex
 ```
 
-By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. Set `HEX_DATA_DIR` to change the runtime data directory; it defaults to `./data`. The health endpoint is available at `GET /healthz`.
+By default, HEX listens on `127.0.0.1:8080`. Set `HEX_ADDR` to override the listen address. Set `HEX_DATA_DIR` to change the runtime data directory; it defaults to `./data`. The health endpoint is available at `GET /healthz`. Build metadata is available through `GET /metrics` as the Prometheus gauge `hex_build_info`. Run `/opt/hex/bin/hex --version` to print the embedded version, commit, and build time. Release builds receive these values from GitHub Actions linker flags; local builds identify themselves as `dev`.
 
 Import a HealthExport full-export file:
 
