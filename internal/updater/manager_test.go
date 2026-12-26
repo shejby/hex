@@ -19,7 +19,7 @@ func TestCheckLatestRelease(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(Release{
 			TagName: "v1.2.0", Name: "HEX 1.2.0", Body: "Synthetic release notes",
-			HTMLURL: "https://github.com/shejby/hex/releases/tag/v1.2.0",
+			HTMLURL:     "https://github.com/shejby/hex/releases/tag/v1.2.0",
 			PublishedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 		})
 	}))
@@ -68,8 +68,7 @@ func TestRequestCreatesSingleFixedRequest(t *testing.T) {
 		t.Fatalf("request content = %q", data)
 	}
 	if err := manager.Request(); err == nil || !strings.Contains(err.Error(), "already queued") {
-		t.Fatalf("second request error = %v", err)
-	}
+		t.Fatalf("second request error = %v", err)}
 }
 
 func TestRequestRejectsConcurrentStatus(t *testing.T) {
