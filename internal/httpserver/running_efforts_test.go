@@ -63,7 +63,7 @@ func TestInaccurateGPSFixDoesNotFragmentLongEffort(t *testing.T) {
 			continue
 		}
 		points = append(points, timedGPSPoint{
-			at: start.Add(time.Duration(i) * time.Second),
+			at:       start.Add(time.Duration(i) * time.Second),
 			distance: float64(i),
 		})
 	}
