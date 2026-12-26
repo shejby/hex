@@ -13,7 +13,7 @@ var (
 	ErrTooLarge          = errors.New("health export exceeds size limit")
 	ErrInvalidJSON       = errors.New("invalid health export JSON")
 	ErrUnsupportedFormat = errors.New("unsupported health export format")
-	ErrInvalidDocument  = errors.New("invalid health export document")
+	ErrInvalidDocument   = errors.New("invalid health export document")
 )
 
 type DateRange struct {
