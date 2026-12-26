@@ -467,8 +467,11 @@ if (( ADD_UI )); then
   hex_extract_ui "$UI_ARCHIVE" "$UI_EXTRACT_DIR"
   hex_install_ui_files "$UI_EXTRACT_DIR" "$UI_DIR"
 
-  log "Installing Nginx for the optional UI..."
-  apt-get install -y --no-install-recommends nginx
+  log "Ensuring Nginx is installed for the optional UI..."
+  if ! command -v nginx >/dev/null 2>&1; then
+    apt-get update
+    apt-get install -y --no-install-recommends nginx
+  fi
   hex_write_nginx_config /etc/nginx/sites-available/hex /etc/nginx/sites-enabled/hex
   nginx -t
   systemctl enable nginx
