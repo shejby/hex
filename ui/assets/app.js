@@ -797,12 +797,12 @@
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
       byId("ingest-token-message").textContent = "Token revoked. HealthExport uploads remain disconnected until a new token is generated.";
-      await refreshIngestTokenStatus();
     } catch (error) {
       byId("ingest-token-message").textContent = error.message || "Could not revoke token.";
     } finally {
       revokeButton.disabled = false;
       byId("create-ingest-token").disabled = false;
+      await refreshIngestTokenStatus();
     }
   });
   byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value"), byId("ingest-token-message"), "Authorization header"));
