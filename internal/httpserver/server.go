@@ -150,7 +150,7 @@ func metrics(w http.ResponseWriter, _ *http.Request) {
 		strconv.Quote(buildinfo.Version), strconv.Quote(buildinfo.Commit), strconv.Quote(buildinfo.BuildTime))
 }
 
-func importDocument(importer Importer) http.HandlerFunc {
+func importDocument(importer Importer, reader Reader, profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if importer == nil {
 			writeError(w, http.StatusServiceUnavailable, "import storage is unavailable")
@@ -163,6 +163,9 @@ func importDocument(importer Importer) http.HandlerFunc {
 		}
 		if streaming, ok := importer.(StreamingImporter); ok {
 			result, err := streaming.ImportReader(r.Context(), 1, r.Body, maxImportBytes)
+			if err == nil && !result.Duplicate {
+				_ = precomputeRunningCaches(r.Context(), reader, profiles)
+			}
 			writeImportResponse(w, result, err)
 			return
 		}
@@ -172,6 +175,9 @@ func importDocument(importer Importer) http.HandlerFunc {
 			return
 		}
 		result, err := importer.Import(r.Context(), doc)
+		if err == nil && !result.Duplicate {
+			_ = precomputeRunningCaches(r.Context(), reader, profiles)
+		}
 		writeImportResponse(w, result, err)
 	}
 }
