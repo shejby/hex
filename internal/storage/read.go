@@ -433,7 +433,7 @@ func (s *Store) ListRunningRoutes(ctx context.Context) ([]RunningRoute, error) {
 
 func (s *Store) GetRunningEffortsCache(ctx context.Context) ([]byte, bool, error) {
 	var payload string
-	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_efforts_cache WHERE id = 1").Scan(&payload)
+	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_efforts_cache WHERE id = 1 AND algorithm_version = 2").Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -444,10 +444,10 @@ func (s *Store) GetRunningEffortsCache(ctx context.Context) ([]byte, bool, error
 }
 
 func (s *Store) SetRunningEffortsCache(ctx context.Context, payload []byte) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO running_efforts_cache(id, payload_json, updated_at)
-		VALUES(1, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO running_efforts_cache(id, payload_json, updated_at, algorithm_version)
+		VALUES(1, ?, ?, 2)
 		ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json,
-			updated_at = excluded.updated_at`,
+			updated_at = excluded.updated_at, algorithm_version = excluded.algorithm_version`,
 		string(payload), time.Now().UTC().Format(time.RFC3339Nano))
 	if err != nil {
 		return fmt.Errorf("write running efforts cache: %w", err)
