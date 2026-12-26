@@ -253,3 +253,17 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
  .running-chart-columns { gap:4px; }
  .running-chart-axis { font-size:8px; }
 }
+
+
+/* Settings information architecture and status feedback */
+.settings-nav { display:flex; gap:8px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+.settings-nav button { min-height:36px; padding:0 14px; border:0; color:var(--muted); background:transparent; font-size:12px; }
+.settings-nav button.active { color:var(--ink); background:#edf2ed; box-shadow:inset 0 0 0 1px var(--line); }
+.profile-save-state { min-height:1.4em; }
+.profile-save-state.error { color:#a33b32; }
+.token-output code { user-select:text; -webkit-user-select:text; cursor:text; }
+.token-output code::selection { color:#fff; background:var(--green); }
+@media (max-width:650px) {
+  .settings-nav { display:grid; grid-template-columns:1fr 1fr; }
+  .settings-nav button { padding:0 8px; font-size:11px; }
+}
