@@ -18,7 +18,7 @@ type Profile struct {
 	WeeklyRunGoal        int     `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
 	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
-	OnboardingComplete    bool    `json:"onboarding_complete"`
+	OnboardingComplete   bool    `json:"onboarding_complete"`
 	CreatedAt            string  `json:"created_at"`
 	UpdatedAt            string  `json:"updated_at"`
 }
@@ -70,7 +70,6 @@ func (s *Store) UpdateProfile(ctx context.Context, p Profile) (Profile, error) {
 	return s.GetProfile(ctx)
 }
 
-
 // CompleteOnboarding marks the initial profile and ingestion setup as complete.
 func (s *Store) CompleteOnboarding(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE profiles SET onboarding_complete=1, updated_at=? WHERE id=1", time.Now().UTC().Format(time.RFC3339Nano))
@@ -78,4 +77,4 @@ func (s *Store) CompleteOnboarding(ctx context.Context) error {
 		return fmt.Errorf("complete onboarding: %w", err)
 	}
 	return nil
-	}
+}
