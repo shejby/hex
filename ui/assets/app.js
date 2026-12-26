@@ -6,6 +6,12 @@
   const importButton = byId("import-button");
   const importForm = byId("import-form");
   const result = byId("import-result");
+  const pageSize = 25;
+  const state = {
+    workouts: { offset: 0, total: 0 },
+    imports: { offset: 0, total: 0 },
+    filters: { from: "", to: "" }
+  };
 
   const showResult = (message, isError = false) => {
     result.hidden = false;
@@ -18,6 +24,35 @@
     if (!line) return null;
     const match = line.match(/version="((?:\\.|[^"])*)".*commit="((?:\\.|[^"])*)".*build_time="((?:\\.|[^"])*)"/);
     return match ? { version: match[1], commit: match[2], buildTime: match[3] } : null;
+  };
+
+  const formatDate = (value, includeTime = false) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat(undefined, includeTime
+      ? { dateStyle: "medium", timeStyle: "short" }
+      : { dateStyle: "medium" }).format(date);
+  };
+
+  const formatNumber = (value, digits = 1) => new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: digits
+  }).format(value);
+
+  const durationLabel = (seconds) => {
+    if (seconds == null || !Number.isFinite(Number(seconds))) return "—";
+    const total = Math.round(Number(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    return hours ? hours + "h " + minutes + "m" : minutes + "m " + secs + "s";
+  };
+
+  const requestJSON = async (url) => {
+    const response = await fetch(url, { cache: "no-store" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Request failed with HTTP " + response.status);
+    return payload;
   };
 
   const refreshStatus = async () => {
@@ -43,6 +78,118 @@
       byId("service-status").textContent = "Service unavailable";
       byId("health-value").textContent = "Unavailable";
       byId("health-detail").textContent = "Could not reach the HEX API through this web server.";
+    }
+  };
+
+  const setMessage = (id, message, isError = false) => {
+    const element = byId(id);
+    element.hidden = false;
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+  };
+
+  const appendCell = (row, value, className = "") => {
+    const cell = document.createElement("td");
+    if (className) cell.className = className;
+    cell.textContent = value == null || value === "" ? "—" : String(value);
+    row.appendChild(cell);
+  };
+
+  const pageControls = (kind, page) => {
+    state[kind].total = page.total;
+    const prefix = kind === "workouts" ? "workout" : "imports";
+    byId(prefix + "-page-label").textContent = page.total
+      ? "Showing " + (page.offset + 1) + "–" + Math.min(page.offset + page.limit, page.total) + " of " + page.total
+      : "No records";
+    byId(prefix + "-prev").disabled = page.offset === 0;
+    byId(prefix + "-next").disabled = page.offset + page.limit >= page.total;
+    byId(prefix + "-pagination").hidden = page.total <= page.limit;
+    byId(kind === "workouts" ? "workout-count" : "import-count").textContent = page.total + (page.total === 1 ? " record" : " records");
+  };
+
+  const loadWorkouts = async () => {
+    const wrap = byId("workout-table-wrap");
+    const rows = byId("workout-rows");
+    wrap.hidden = true;
+    byId("workout-pagination").hidden = true;
+    setMessage("workout-message", "Loading workouts…");
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(state.workouts.offset) });
+    if (state.filters.from) {
+      const from = new Date(state.filters.from + "T00:00:00");
+      params.set("from", from.toISOString());
+    }
+    if (state.filters.to) {
+      const to = new Date(state.filters.to + "T23:59:59.999");
+      params.set("to", to.toISOString());
+    }
+    try {
+      const payload = await requestJSON("/api/workouts?" + params.toString());
+      rows.replaceChildren();
+      for (const workout of payload.items || []) {
+        const row = document.createElement("tr");
+        const activity = document.createElement("td");
+        const name = document.createElement("strong");
+        name.textContent = workout.display_name || workout.type || "Workout";
+        activity.appendChild(name);
+        if (workout.display_name && workout.type) {
+          const type = document.createElement("small");
+          type.textContent = workout.type;
+          activity.appendChild(type);
+        }
+        row.appendChild(activity);
+        appendCell(row, formatDate(workout.start_date, true));
+        const distance = workout.distance == null ? "—"
+          : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "");
+        appendCell(row, distance, "numeric");
+        appendCell(row, durationLabel(workout.duration), "numeric");
+        appendCell(row, workout.source_name || "—");
+        rows.appendChild(row);
+      }
+      const page = payload.page || { limit: pageSize, offset: state.workouts.offset, total: 0 };
+      pageControls("workouts", page);
+      wrap.hidden = !payload.items || payload.items.length === 0;
+      if (!payload.items || payload.items.length === 0) {
+        setMessage("workout-message", page.total ? "No workouts on this page." : "No workouts yet. Import a HealthExport file to get started.");
+      } else {
+        byId("workout-message").hidden = true;
+        byId("workout-pagination").hidden = page.total <= page.limit;
+      }
+    } catch (error) {
+      byId("workout-count").textContent = "Unavailable";
+      setMessage("workout-message", error instanceof Error ? error.message : "Could not load workouts.", true);
+    }
+  };
+
+  const loadImports = async () => {
+    const wrap = byId("imports-table-wrap");
+    const rows = byId("import-rows");
+    wrap.hidden = true;
+    byId("imports-pagination").hidden = true;
+    setMessage("imports-message", "Loading import history…");
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(state.imports.offset) });
+    try {
+      const payload = await requestJSON("/api/imports?" + params.toString());
+      rows.replaceChildren();
+      for (const item of payload.items || []) {
+        const row = document.createElement("tr");
+        appendCell(row, formatDate(item.imported_at, true));
+        appendCell(row, formatDate(item.range_start) + " – " + formatDate(item.range_end));
+        appendCell(row, item.workout_count, "numeric");
+        appendCell(row, item.sha256 ? item.sha256.slice(0, 12) + "…" : "—", "hash");
+        rows.appendChild(row);
+      }
+      const page = payload.page || { limit: pageSize, offset: state.imports.offset, total: 0 };
+      pageControls("imports", page);
+      wrap.hidden = !payload.items || payload.items.length === 0;
+      if (!payload.items || payload.items.length === 0) {
+        setMessage("imports-message", page.total ? "No imports on this page." : "No imports yet. Your accepted exports will appear here.");
+      } else {
+        byId("imports-message").hidden = true;
+        byId("imports-pagination").hidden = page.total <= page.limit;
+      }
+    } catch (error) {
+      byId("import-count").textContent = "Unavailable";
+      setMessage("imports-message", error instanceof Error ? error.message : "Could not load import history.", true);
     }
   };
 
@@ -80,6 +227,9 @@
         ? "This exact export was already imported. No duplicate import was created."
         : "Import accepted. HEX stored the source export and indexed " + payload.workout_count + " workout(s).";
       showResult(message + " Import ID: " + payload.id + ".");
+      state.imports.offset = 0;
+      state.workouts.offset = 0;
+      await Promise.all([loadImports(), loadWorkouts()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
@@ -88,5 +238,40 @@
     }
   });
 
+  byId("workout-filters").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const from = byId("filter-from").value;
+    const to = byId("filter-to").value;
+    if (from && to && to < from) {
+      setMessage("workout-message", "The end date must not be before the start date.", true);
+      return;
+    }
+    state.filters = { from, to };
+    state.workouts.offset = 0;
+    loadWorkouts();
+  });
+
+  byId("clear-filters").addEventListener("click", () => {
+    byId("filter-from").value = "";
+    byId("filter-to").value = "";
+    state.filters = { from: "", to: "" };
+    state.workouts.offset = 0;
+    loadWorkouts();
+  });
+
+  for (const kind of ["workouts", "imports"]) {
+    const prefix = kind === "workouts" ? "workout" : "imports";
+    byId(prefix + "-prev").addEventListener("click", () => {
+      state[kind].offset = Math.max(0, state[kind].offset - pageSize);
+      kind === "workouts" ? loadWorkouts() : loadImports();
+    });
+    byId(prefix + "-next").addEventListener("click", () => {
+      state[kind].offset += pageSize;
+      kind === "workouts" ? loadWorkouts() : loadImports();
+    });
+  }
+
   refreshStatus();
+  loadWorkouts();
+  loadImports();
 })();
