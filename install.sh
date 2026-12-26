@@ -75,13 +75,13 @@ hex_extract_release() {
   mapfile -t tmpfiles_paths < "$tmpfiles_list"
   if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 )); then
     rm -rf "$tmp"
-    printf 'Release archive must contain exactly one HEX binary and one systemd unit.\\n' >&2
+    printf 'Release archive must contain exactly one HEX binary and one systemd unit.\n' >&2
     return 1
   fi
   local update_asset_count=$(( ${#helper_paths[@]} + ${#update_service_paths[@]} + ${#update_path_paths[@]} + ${#tmpfiles_paths[@]} ))
   if (( update_asset_count != 0 && update_asset_count != 4 )); then
     rm -rf "$tmp"
-    printf 'Release archive must contain either all or none of the HEX update agent files.\\n' >&2
+    printf 'Release archive must contain either all or none of the HEX update agent files.\n' >&2
     return 1
   fi
 
@@ -132,7 +132,7 @@ hex_extract_release() {
     HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
     for required in "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
       [[ -f "$required" && -s "$required" ]] || {
-        printf 'Extracted HEX update agent file is missing or empty.\\n' >&2
+        printf 'Extracted HEX update agent file is missing or empty.\n' >&2
         return 1
       }
     done
