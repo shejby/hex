@@ -37,8 +37,9 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 	if err != nil { return ImportResult{}, fmt.Errorf("begin import transaction: %w", err) }
 	defer tx.Rollback()
 	var existingID int64
-	err = tx.QueryRowContext(ctx, "SELECT id FROM imports WHERE sha256 = ?", digest).Scan(&existingID)
-	if err == nil { return ImportResult{ID: existingID, SHA256: digest, Duplicate: true}, nil }
+	var existingWorkoutCount int
+	err = tx.QueryRowContext(ctx, "SELECT id, workout_count FROM imports WHERE sha256 = ?", digest).Scan(&existingID, &existingWorkoutCount)
+	if err == nil { return ImportResult{ID: existingID, SHA256: digest, Duplicate: true, WorkoutCount: existingWorkoutCount}, nil }
 	if !errors.Is(err, sql.ErrNoRows) { return ImportResult{}, fmt.Errorf("check duplicate import: %w", err) }
 
 	archivePath := filepath.Join(s.archiveDir, digest[:2], digest+".json")
