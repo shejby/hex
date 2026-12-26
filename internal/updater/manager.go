@@ -124,6 +124,10 @@ func (m *Manager) Status() (Status, error) {
 	default:
 		return Status{}, errors.New("update status has an unknown state")
 	}
+	if isInProgress(status.State) && !status.UpdatedAt.IsZero() && time.Since(status.UpdatedAt) > 30*time.Minute {
+		status.State = "failed"
+		status.Message = "Update status is stale. Check journalctl -u hex-update.service before retrying."
+	}
 	return status, nil
 }
 
@@ -153,6 +157,15 @@ func (m *Manager) Request() error {
 		return fmt.Errorf("close update request: %w", err)
 	}
 	return nil
+}
+
+func isInProgress(state string) bool {
+	switch state {
+	case "checking", "downloading", "verifying", "installing":
+		return true
+	default:
+		return false
+	}
 }
 
 func isNewer(latest, installed string) bool {
