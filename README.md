@@ -20,14 +20,14 @@ The goal is to make personal health data portable and useful without handing it 
 - SQLite for application data.
 - HTML, CSS, and vanilla JavaScript for the UI.
 - Chart.js for visualizations where useful.
-- Embedded static assets and SQL migrations using `go:embed`.
+- SQL migrations embedded using `go:embed`; the UI is shipped as a separate version-matched static archive.
 - Nginx or another trusted reverse proxy for TLS and access control.
 
 These are initial design choices, not a promise to add every component immediately.
 
 ## Status
 
-HEX can accept HealthExport full-export JSON through `POST /api/imports`. The endpoint applies a 16 MiB request limit, validates the export using the shared decoder, preserves the exact source document in the private archive, and indexes supported workouts in SQLite. Identical source documents return the original import record instead of being processed twice. Read APIs and the UI are next.
+HEX can accept HealthExport full-export JSON through `POST /api/imports`. The endpoint applies a 16 MiB request limit, validates the export using the shared decoder, preserves the exact source document in the private archive, and indexes supported workouts in SQLite. Identical source documents return the original import record instead of being processed twice. The first static UI is available as a separate release archive and can be installed with the optional Nginx mode. It currently provides HealthExport upload and service/build status; workout history and charts depend on the upcoming read APIs.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
@@ -93,7 +93,7 @@ curl http://127.0.0.1:8080/healthz
 
 The default environment file sets `HEX_ADDR=127.0.0.1:8080`. The data directory defaults to `/opt/hex/data` under the systemd working directory. Keep the service on loopback unless a trusted reverse proxy or private-network access control protects it.
 
-Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The installer does not configure Nginx, TLS, firewall rules, or backups.
+Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The default installer does not configure Nginx, TLS, firewall rules, or backups. The optional `--add-ui` mode installs Nginx if needed and creates a site configuration only when one does not already exist. See [the Nginx deployment guide](docs/deployment/nginx.md).
 
 ## Data and privacy
 
