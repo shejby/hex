@@ -10,10 +10,9 @@ TMP_DIR=""
 log() { printf '[hex-update] %s\n' "$*"; }
 die() { printf '[hex-update] ERROR: %s\n' "$*" >&2; exit 1; }
 
-ADD_UI=0
 for arg in "$@"; do
   case "$arg" in
-    --no-ui) ADD_UI=0; FORCE_NO_UI=1 ;;
+    --no-ui) FORCE_NO_UI=1 ;;
     -h|--help)
       printf 'Usage: sudo hex-update [--no-ui]\n'
       printf '  Updates HEX to the latest release. Existing UI installations are updated too.\n'
