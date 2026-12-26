@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/shejby/hex/internal/healthimport"
@@ -145,8 +146,15 @@ func ensurePrivateDirectory(path string) error {
 	if !info.IsDir() {
 		return errors.New("path is not a directory")
 	}
-	if info.Mode().Perm()&0007 != 0 {
+	permissions := info.Mode().Perm()
+	if permissions&0007 != 0 {
 		return errors.New("directory permissions must not grant access to other users")
+	}
+	if permissions&0070 != 0 && os.Geteuid() != 0 {
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || int(stat.Gid) != os.Getegid() {
+			return errors.New("group permissions must be limited to the HEX service group")
+		}
 	}
 	return nil
 }
