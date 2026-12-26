@@ -30,6 +30,26 @@ const syntheticExport = `{
   ]
 }`
 
+type fakeProfileStore struct {
+	profile storage.Profile
+	err error
+}
+
+func (f *fakeProfileStore) GetProfile(context.Context) (storage.Profile, error) {
+	return f.profile, f.err
+}
+
+func (f *fakeProfileStore) UpdateProfile(_ context.Context, p storage.Profile) (storage.Profile, error) {
+	if f.err != nil { return storage.Profile{}, f.err }
+	p.ID = 1
+	return p, nil
+}
+
+type profileTestServer struct {
+	*fakeImporter
+	*fakeProfileStore
+}
+
 type fakeImporter struct {
 	result storage.ImportResult
 	err    error
@@ -220,5 +240,34 @@ func TestMetricsExposeBuildInfo(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("metrics response does not contain %q: %s", want, rec.Body.String())
 		}
+	}
+}
+
+func TestProfileAPIGetAndUpdate(t *testing.T) {
+	profile := storage.Profile{ID: 1, Name: "Synthetic Runner", ActivityFocus: "running", DistanceUnit: "km", Timezone: "UTC", WeeklyRunGoal: 3, WeeklyDistanceGoalKM: 18, AnnualDistanceGoalKM: 1000}
+	server := New(&profileTestServer{fakeImporter: &fakeImporter{}, fakeProfileStore: &fakeProfileStore{profile: profile}})
+	get := httptest.NewRecorder()
+	server.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/profile", nil))
+	if get.Code != http.StatusOK || !strings.Contains(get.Body.String(), "Synthetic Runner") {
+		t.Fatalf("GET status=%d body=%s", get.Code, get.Body.String())
+	}
+
+	body := `{"name":"Another Runner","distance_unit":"mi","timezone":"UTC","weekly_run_goal":4,"weekly_distance_goal_km":25,"annual_distance_goal_km":1200}`
+	put := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/profile", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	server.ServeHTTP(put, req)
+	if put.Code != http.StatusOK || !strings.Contains(put.Body.String(), "Another Runner") {
+		t.Fatalf("PUT status=%d body=%s", put.Code, put.Body.String())
+	}
+}
+
+func TestProfileAPIRejectsUnknownFields(t *testing.T) {
+	server := New(&profileTestServer{fakeImporter: &fakeImporter{}, fakeProfileStore: &fakeProfileStore{}})
+	req := httptest.NewRequest(http.MethodPut, "/api/profile", strings.NewReader(`{"name":"Runner","unexpected":true}`))
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }
