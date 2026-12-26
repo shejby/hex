@@ -57,7 +57,7 @@
         button.disabled = false;
       }
     });
-    loadProfile();
+    Promise.resolve().then(loadProfile);
   }
 
   const showResult = (message, isError = false) => {

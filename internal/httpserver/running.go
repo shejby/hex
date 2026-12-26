@@ -10,27 +10,25 @@ import (
 	"github.com/shejby/hex/internal/storage"
 )
 
-const (
-	runningStreakMinimum = 2
-	runningSummaryWeeks  = 16
-)
+const runningStreakMinimum = 2
+const runningSummaryWeeks = 16
 
 type runningWeek struct {
-	StartDate      string   `json:"start_date"`
-	Runs           int      `json:"runs"`
-	DistanceKM     float64  `json:"distance_km"`
+	StartDate string `json:"start_date"`
+	Runs int `json:"runs"`
+	DistanceKM float64 `json:"distance_km"`
 	Average4WeekKM *float64 `json:"average_4_week_km,omitempty"`
 }
 
 type runningSummaryResponse struct {
-	Timezone             string        `json:"timezone"`
-	Unit                 string        `json:"unit"`
-	WeeklyRunGoal        int           `json:"weekly_run_goal"`
-	WeeklyDistanceGoalKM float64       `json:"weekly_distance_goal_km"`
-	CurrentWeek          runningWeek   `json:"current_week"`
-	StreakWeeks          int           `json:"streak_weeks"`
-	StreakMinimumRuns    int           `json:"streak_minimum_runs"`
-	Weeks                []runningWeek `json:"weeks"`
+	Timezone string `json:"timezone"`
+	Unit string `json:"unit"`
+	WeeklyRunGoal int `json:"weekly_run_goal"`
+	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
+	CurrentWeek runningWeek `json:"current_week"`
+	StreakWeeks int `json:"streak_weeks"`
+	StreakMinimumRuns int `json:"streak_minimum_runs"`
+	Weeks []runningWeek `json:"weeks"`
 }
 
 func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
@@ -49,7 +47,6 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "profile timezone is invalid")
 			return
 		}
-
 		currentStart := weekStart(time.Now().In(location))
 		firstStart := currentStart.AddDate(0, 0, -7*(runningSummaryWeeks-1))
 		workouts, err := allWorkouts(r.Context(), reader, firstStart.Format(time.RFC3339))
@@ -57,7 +54,6 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			writeReadError(w, err)
 			return
 		}
-
 		byWeek := make(map[string]*runningWeek, runningSummaryWeeks)
 		weeks := make([]runningWeek, 0, runningSummaryWeeks)
 		for i := 0; i < runningSummaryWeeks; i++ {
@@ -79,37 +75,24 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 				bucket.DistanceKM += distanceKM(workout.Distance, workout.DistanceUnit)
 			}
 		}
-
 		for i := range weeks {
 			weeks[i] = *byWeek[weeks[i].StartDate]
 			if i >= 3 {
-				average := (weeks[i-3].DistanceKM + weeks[i-2].DistanceKM +
-					weeks[i-1].DistanceKM + weeks[i].DistanceKM) / 4
-				weeks[i].Average4WeekKM = &average
+				avg := (weeks[i-3].DistanceKM + weeks[i-2].DistanceKM + weeks[i-1].DistanceKM + weeks[i].DistanceKM) / 4
+				weeks[i].Average4WeekKM = &avg
 			}
 		}
-
 		current := byWeek[currentStart.Format("2006-01-02")]
 		streak, streakIndex := 0, len(weeks)-1
-		if current.Runs < runningStreakMinimum {
-			streakIndex--
-		}
+		if current.Runs < runningStreakMinimum { streakIndex-- }
 		for i := streakIndex; i >= 0; i-- {
-			if byWeek[weeks[i].StartDate].Runs < runningStreakMinimum {
-				break
-			}
+			if byWeek[weeks[i].StartDate].Runs < runningStreakMinimum { break }
 			streak++
 		}
-
 		writeJSON(w, http.StatusOK, runningSummaryResponse{
-			Timezone:             profile.Timezone,
-			Unit:                 profile.DistanceUnit,
-			WeeklyRunGoal:        profile.WeeklyRunGoal,
-			WeeklyDistanceGoalKM: profile.WeeklyDistanceGoalKM,
-			CurrentWeek:          *current,
-			StreakWeeks:          streak,
-			StreakMinimumRuns:    runningStreakMinimum,
-			Weeks:                weeks,
+			Timezone: profile.Timezone, Unit: profile.DistanceUnit,
+			WeeklyRunGoal: profile.WeeklyRunGoal, WeeklyDistanceGoalKM: profile.WeeklyDistanceGoalKM,
+			CurrentWeek: *current, StreakWeeks: streak, StreakMinimumRuns: runningStreakMinimum, Weeks: weeks,
 		})
 	}
 }
@@ -119,20 +102,15 @@ func allWorkouts(ctx context.Context, reader Reader, from string) ([]storage.Wor
 	var all []storage.WorkoutSummary
 	for offset := 0; ; offset += pageSize {
 		items, page, err := reader.ListWorkouts(ctx, pageSize, offset, from, "")
-		if err != nil {
-			return nil, fmt.Errorf("list workouts for running summary: %w", err)
-		}
+		if err != nil { return nil, fmt.Errorf("list workouts for running summary: %w", err) }
 		all = append(all, items...)
-		if offset+pageSize >= int(page.Total) || len(items) == 0 {
-			return all, nil
-		}
+		if offset+pageSize >= int(page.Total) || len(items) == 0 { return all, nil }
 	}
 }
 
 func weekStart(value time.Time) time.Time {
 	midnight := time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, value.Location())
-	daysSinceMonday := (int(midnight.Weekday()) + 6) % 7
-	return midnight.AddDate(0, 0, -daysSinceMonday)
+	return midnight.AddDate(0, 0, -(int(midnight.Weekday())+6)%7)
 }
 
 func isRunning(kind string) bool {
@@ -141,17 +119,11 @@ func isRunning(kind string) bool {
 }
 
 func distanceKM(value *float64, unit string) float64 {
-	if value == nil {
-		return 0
-	}
+	if value == nil { return 0 }
 	switch strings.ToLower(strings.TrimSpace(unit)) {
-	case "m", "meter", "meters", "metre", "metres":
-		return *value / 1000
-	case "mi", "mile", "miles":
-		return *value * 1.609344
-	case "km", "kilometer", "kilometers", "kilometre", "kilometres":
-		return *value
-	default:
-		return 0
+	case "m", "meter", "meters", "metre", "metres": return *value / 1000
+	case "mi", "mile", "miles": return *value * 1.609344
+	case "km", "kilometer", "kilometers", "kilometre", "kilometres": return *value
+	default: return 0
 	}
 }
