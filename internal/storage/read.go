@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 	"strings"
+	"time"
 
 	"github.com/shejby/hex/internal/healthimport"
 )
@@ -164,13 +164,13 @@ func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error)
 
 
 type RunningRecords struct {
-	TotalRuns int
-	LongestDistanceKM *float64
-	LongestDistanceDate string
-	FastestPaceSecondsKM *float64
-	FastestPaceDate string
-	LongestDurationSeconds *float64
-	LongestDurationDate string
+	TotalRuns               int
+	LongestDistanceKM       *float64
+	LongestDistanceDate     string
+	FastestPaceSecondsKM    *float64
+	FastestPaceDate         string
+	LongestDurationSeconds  *float64
+	LongestDurationDate    string
 }
 
 // RunningRecords aggregates all-time running records in SQLite without paging
@@ -213,12 +213,24 @@ func (s *Store) RunningRecords(ctx context.Context) (RunningRecords, error) {
 	if err != nil {
 		return RunningRecords{}, fmt.Errorf("aggregate running records: %w", err)
 	}
-	if longestDistance.Valid { result.LongestDistanceKM = &longestDistance.Float64 }
-	if longestDate.Valid { result.LongestDistanceDate = longestDate.String }
-	if fastestPace.Valid { result.FastestPaceSecondsKM = &fastestPace.Float64 }
-	if fastestDate.Valid { result.FastestPaceDate = fastestDate.String }
-	if longestDuration.Valid { result.LongestDurationSeconds = &longestDuration.Float64 }
-	if durationDate.Valid { result.LongestDurationDate = durationDate.String }
+	if longestDistance.Valid {
+		result.LongestDistanceKM = &longestDistance.Float64
+	}
+	if longestDate.Valid {
+		result.LongestDistanceDate = longestDate.String
+	}
+	if fastestPace.Valid {
+		result.FastestPaceSecondsKM = &fastestPace.Float64
+	}
+	if fastestDate.Valid {
+		result.FastestPaceDate = fastestDate.String
+	}
+	if longestDuration.Valid {
+		result.LongestDurationSeconds = &longestDuration.Float64
+	}
+	if durationDate.Valid {
+		result.LongestDurationDate = durationDate.String
+	}
 	return result, nil
 }
 
@@ -249,14 +261,14 @@ func (s *Store) SetRunningAnalyticsCache(ctx context.Context, timezone string, p
 
 
 type RunningWeekRange struct {
-	Key string
+	Key   string
 	Start string
-	End string
+	End   string
 }
 
 type RunningWeekAggregate struct {
-	Key string
-	Runs int
+	Key        string
+	Runs       int
 	DistanceKM float64
 }
 
