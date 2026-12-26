@@ -2,11 +2,14 @@ package storage
 
 import (
 	"context"
+	"encoding/csv"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
+	"strconv"
 	"time"
 
 	"github.com/shejby/hex/internal/healthimport"
@@ -82,22 +85,8 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 	if err := validatePage(limit, offset); err != nil {
 		return nil, Page{}, err
 	}
-	if from != "" {
-		if _, err := time.Parse(time.RFC3339Nano, from); err != nil {
-			return nil, Page{}, fmt.Errorf("%w: from must be an RFC 3339 timestamp", ErrInvalidFilter)
-		}
-	}
-	if to != "" {
-		if _, err := time.Parse(time.RFC3339Nano, to); err != nil {
-			return nil, Page{}, fmt.Errorf("%w: to must be an RFC 3339 timestamp", ErrInvalidFilter)
-		}
-	}
-	if from != "" && to != "" {
-		start, _ := time.Parse(time.RFC3339Nano, from)
-		end, _ := time.Parse(time.RFC3339Nano, to)
-		if end.Before(start) {
-			return nil, Page{}, fmt.Errorf("%w: to must not be before from", ErrInvalidFilter)
-		}
+	if err := ValidateWorkoutDateRange(from, to); err != nil {
+		return nil, Page{}, err
 	}
 
 	where := " WHERE (? = '' OR julianday(start_date) >= julianday(?)) AND (? = '' OR julianday(start_date) <= julianday(?))"
@@ -141,6 +130,98 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 		return nil, Page{}, fmt.Errorf("iterate workouts: %w", err)
 	}
 	return items, Page{Limit: limit, Offset: offset, Total: total}, nil
+}
+
+// ValidateWorkoutDateRange validates the optional inclusive workout start-date filters.
+func ValidateWorkoutDateRange(from, to string) error {
+	if from != "" {
+		if _, err := time.Parse(time.RFC3339Nano, from); err != nil {
+			return fmt.Errorf("%w: from must be an RFC 3339 timestamp", ErrInvalidFilter)
+		}
+	}
+	if to != "" {
+		if _, err := time.Parse(time.RFC3339Nano, to); err != nil {
+			return fmt.Errorf("%w: to must be an RFC 3339 timestamp", ErrInvalidFilter)
+		}
+	}
+	if from != "" && to != "" {
+		start, _ := time.Parse(time.RFC3339Nano, from)
+		end, _ := time.Parse(time.RFC3339Nano, to)
+		if end.Before(start) {
+			return fmt.Errorf("%w: to must not be before from", ErrInvalidFilter)
+		}
+	}
+	return nil
+}
+
+// WriteWorkoutsCSV streams a stable, portable summary of workouts in chronological order.
+// GPS routes and per-sample health measurements are intentionally excluded.
+func (s *Store) WriteWorkoutsCSV(ctx context.Context, dst io.Writer, from, to string) (int64, error) {
+	if err := ValidateWorkoutDateRange(from, to); err != nil {
+		return 0, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT source_name, source_workout_id, workout_type,
+		COALESCE(json_extract(payload_json, '$.display_name'), ''), start_date, end_date,
+		json_extract(payload_json, '$.distance'),
+		COALESCE(json_extract(payload_json, '$.distance_unit'), ''),
+		json_extract(payload_json, '$.duration'),
+		json_extract(payload_json, '$.energy'),
+		COALESCE(json_extract(payload_json, '$.energy_unit'), '')
+		FROM workouts
+		WHERE (? = '' OR julianday(start_date) >= julianday(?))
+			AND (? = '' OR julianday(start_date) <= julianday(?))
+		ORDER BY julianday(start_date) ASC, id ASC`, from, from, to, to)
+	if err != nil {
+		return 0, fmt.Errorf("query workouts for CSV export: %w", err)
+	}
+	defer rows.Close()
+
+	writer := csv.NewWriter(dst)
+	if err := writer.Write([]string{"source_name", "source_workout_id", "activity_type", "display_name", "start_date", "end_date", "distance", "distance_unit", "duration_seconds", "energy", "energy_unit"}); err != nil {
+		return 0, fmt.Errorf("write CSV header: %w", err)
+	}
+	var count int64
+	for rows.Next() {
+		var sourceName, sourceID, activityType, displayName, startDate, endDate, distanceUnit, energyUnit string
+		var distance, duration, energy sql.NullFloat64
+		if err := rows.Scan(&sourceName, &sourceID, &activityType, &displayName, &startDate, &endDate,
+			&distance, &distanceUnit, &duration, &energy, &energyUnit); err != nil {
+			return count, fmt.Errorf("scan workout for CSV export: %w", err)
+		}
+		record := []string{
+			csvText(sourceName), csvText(sourceID), csvText(activityType), csvText(displayName),
+			startDate, endDate, csvNumber(distance), distanceUnit, csvNumber(duration),
+			csvNumber(energy), energyUnit,
+		}
+		if err := writer.Write(record); err != nil {
+			return count, fmt.Errorf("write workout CSV row: %w", err)
+		}
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		return count, fmt.Errorf("iterate workouts for CSV export: %w", err)
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return count, fmt.Errorf("flush workout CSV: %w", err)
+	}
+	return count, nil
+}
+
+func csvNumber(value sql.NullFloat64) string {
+	if !value.Valid {
+		return ""
+	}
+	return strconv.FormatFloat(value.Float64, 'f', -1, 64)
+}
+
+// csvText prevents spreadsheet applications from interpreting imported text as formulas.
+func csvText(value string) string {
+	trimmed := strings.TrimLeft(value, " 	\r\n")
+	if trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0])) {
+		return "'" + value
+	}
+	return value
 }
 
 func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error) {
