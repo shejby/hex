@@ -45,7 +45,7 @@ hex_extract_release() {
   local archive="$1"
   local destination="$2"
   local tmp binary_list service_list helper_list update_service_list update_path_list tmpfiles_list
-  local -a binary_paths service_paths helper_paths update_service_paths update_path_paths tmpfiles_paths
+  local -a binary_paths service_paths helper_paths update_service_paths update_path_paths tmpfiles_paths extract_entries
 
   tmp="$(mktemp -d)"
   binary_list="$tmp/binary-paths.txt"
@@ -73,21 +73,33 @@ hex_extract_release() {
   mapfile -t update_service_paths < "$update_service_list"
   mapfile -t update_path_paths < "$update_path_list"
   mapfile -t tmpfiles_paths < "$tmpfiles_list"
-  if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 ||
-        ${#helper_paths[@]} != 1 || ${#update_service_paths[@]} != 1 ||
-        ${#update_path_paths[@]} != 1 || ${#tmpfiles_paths[@]} != 1 )); then
+  if (( ${#binary_paths[@]} != 1 || ${#service_paths[@]} != 1 )); then
     rm -rf "$tmp"
-    printf 'Release archive must contain one HEX binary, its systemd unit, and the complete update agent.\n' >&2
+    printf 'Release archive must contain exactly one HEX binary and one systemd unit.\\n' >&2
+    return 1
+  fi
+  local update_asset_count=$(( ${#helper_paths[@]} + ${#update_service_paths[@]} + ${#update_path_paths[@]} + ${#tmpfiles_paths[@]} ))
+  if (( update_asset_count != 0 && update_asset_count != 4 )); then
+    rm -rf "$tmp"
+    printf 'Release archive must contain either all or none of the HEX update agent files.\\n' >&2
     return 1
   fi
 
   HEX_EXTRACTED_BINARY_ENTRY="${binary_paths[0]}"
   HEX_EXTRACTED_SERVICE_ENTRY="${service_paths[0]}"
-  HEX_EXTRACTED_UPDATE_HELPER="${helper_paths[0]}"
-  HEX_EXTRACTED_UPDATE_SERVICE="${update_service_paths[0]}"
-  HEX_EXTRACTED_UPDATE_PATH="${update_path_paths[0]}"
-  HEX_EXTRACTED_UPDATE_TMPFILES="${tmpfiles_paths[0]}"
-  for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY" "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
+  HEX_EXTRACTED_UPDATE_HELPER=""
+  HEX_EXTRACTED_UPDATE_SERVICE=""
+  HEX_EXTRACTED_UPDATE_PATH=""
+  HEX_EXTRACTED_UPDATE_TMPFILES=""
+  extract_entries=("$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY")
+  if (( update_asset_count == 4 )); then
+    HEX_EXTRACTED_UPDATE_HELPER="${helper_paths[0]}"
+    HEX_EXTRACTED_UPDATE_SERVICE="${update_service_paths[0]}"
+    HEX_EXTRACTED_UPDATE_PATH="${update_path_paths[0]}"
+    HEX_EXTRACTED_UPDATE_TMPFILES="${tmpfiles_paths[0]}"
+    extract_entries+=("$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES")
+  fi
+  for entry in "${extract_entries[@]}"; do
     case "$entry" in
       /*|..|../*|*/..|*/../*)
         rm -rf "$tmp"
@@ -97,7 +109,7 @@ hex_extract_release() {
     esac
   done
 
-  if ! tar -xzf "$archive" -C "$destination" -- "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY" "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; then
+  if ! tar -xzf "$archive" -C "$destination" -- "${extract_entries[@]}"; then
     rm -rf "$tmp"
     return 1
   fi
@@ -113,20 +125,24 @@ hex_extract_release() {
     printf 'Extracted HEX systemd unit is missing or empty.\n' >&2
     return 1
   }
-  HEX_EXTRACTED_UPDATE_HELPER="$destination/$HEX_EXTRACTED_UPDATE_HELPER"
-  HEX_EXTRACTED_UPDATE_SERVICE="$destination/$HEX_EXTRACTED_UPDATE_SERVICE"
-  HEX_EXTRACTED_UPDATE_PATH="$destination/$HEX_EXTRACTED_UPDATE_PATH"
-  HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
-  for required in "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
-    [[ -f "$required" && -s "$required" ]] || {
-      printf 'Extracted HEX update agent file is missing or empty.\\n' >&2
-      return 1
-    }
-  done
-  chmod 0755 "$HEX_EXTRACTED_BINARY" "$HEX_EXTRACTED_UPDATE_HELPER"
+  if [[ -n "$HEX_EXTRACTED_UPDATE_HELPER" ]]; then
+    HEX_EXTRACTED_UPDATE_HELPER="$destination/$HEX_EXTRACTED_UPDATE_HELPER"
+    HEX_EXTRACTED_UPDATE_SERVICE="$destination/$HEX_EXTRACTED_UPDATE_SERVICE"
+    HEX_EXTRACTED_UPDATE_PATH="$destination/$HEX_EXTRACTED_UPDATE_PATH"
+    HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
+    for required in "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
+      [[ -f "$required" && -s "$required" ]] || {
+        printf 'Extracted HEX update agent file is missing or empty.\\n' >&2
+        return 1
+      }
+    done
+    chmod 0755 "$HEX_EXTRACTED_UPDATE_HELPER"
+  fi
+  chmod 0755 "$HEX_EXTRACTED_BINARY"
 }
 
 hex_install_update_agent() {
+  [[ -n "$HEX_EXTRACTED_UPDATE_HELPER" ]] || return 0
   install -d -o root -g root -m 0755 /usr/local/libexec
   install -o root -g root -m 0750 "$HEX_EXTRACTED_UPDATE_HELPER" /usr/local/libexec/hex-update
   install -o root -g root -m 0644 "$HEX_EXTRACTED_UPDATE_SERVICE" /etc/systemd/system/hex-update.service
