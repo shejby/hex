@@ -14,6 +14,11 @@ import (
 	"time"
 )
 
+var (
+	ErrUpdateInProgress = errors.New("an update is already in progress")
+	ErrRequestQueued    = errors.New("an update request is already queued")
+)
+
 const (
 	releaseAPIURL = "https://api.github.com/repos/shejby/hex/releases/latest"
 	requestPath   = "/run/hex-update/request"
@@ -129,11 +134,11 @@ func (m *Manager) Request() error {
 	}
 	switch status.State {
 	case "checking", "downloading", "verifying", "installing":
-		return errors.New("an update is already in progress")
+		return ErrUpdateInProgress
 	}
 	file, err := os.OpenFile(m.requestFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if errors.Is(err, os.ErrExist) {
-		return errors.New("an update request is already queued")
+		return ErrRequestQueued
 	}
 	if err != nil {
 		return fmt.Errorf("request update: %w", err)
