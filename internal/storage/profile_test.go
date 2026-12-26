@@ -18,7 +18,7 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.ID != 1 || p.ActivityFocus != "running" || p.DistanceUnit != "km" || p.WeeklyRunGoal != 3 || p.WeeklyDistanceGoalKM != 18 || p.AnnualDistanceGoalKM != 1000 {
+	if p.ID != 1 || p.ActivityFocus != "running" || p.DistanceUnit != "km" || p.WeeklyRunGoal != 3 || p.WeeklyDistanceGoalKM != 18 || p.AnnualDistanceGoalKM != 1000 || p.OnboardingComplete {
 		t.Fatalf("unexpected defaults: %+v", p)
 	}
 	p.Name = "Synthetic Runner"
@@ -31,9 +31,12 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 {
+	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 || updated.OnboardingComplete {
 		t.Fatalf("unexpected update: %+v", updated)
 	}
+	if err := store.CompleteOnboarding(context.Background()); err != nil { t.Fatal(err) }
+	completed, err := store.GetProfile(context.Background())
+	if err != nil || !completed.OnboardingComplete { t.Fatalf("onboarding completion=%t err=%v", completed.OnboardingComplete, err) }
 	p.Timezone = "not/a-timezone"
 	if _, err := store.UpdateProfile(context.Background(), p); err == nil {
 		t.Fatal("expected invalid timezone")
