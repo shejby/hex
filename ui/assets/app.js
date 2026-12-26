@@ -44,6 +44,7 @@
   const showOnboardingProfile = () => {
     byId("intro-panel").hidden = true;
     byId("primary-nav").hidden = true;
+    byId("settings-nav").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     setAppView("settings");
     byId("profile-panel").hidden = false;
@@ -52,6 +53,7 @@
   const showOnboardingConnect = () => {
     byId("intro-panel").hidden = true;
     byId("primary-nav").hidden = true;
+    byId("settings-nav").hidden = true;
     setAppView("settings");
     byId("profile-panel").hidden = true;
     byId("token-settings-panel").hidden = true;
@@ -61,6 +63,7 @@
     byId("intro-panel").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     byId("primary-nav").hidden = false;
+    byId("settings-nav").hidden = false;
     setAppView("overview");
   };
   const copyText = async (target, messageElement, label) => {
@@ -95,10 +98,12 @@
       byId(onboarding ? "onboarding-ingest-endpoint" : "ingest-endpoint").textContent = window.location.origin + "/api/ingest";
       output.hidden = false;
       message.textContent = "Copy this header into HealthExport now. HEX stores only its hash, so the secret cannot be shown again.";
-      if (!onboarding) await refreshIngestTokenStatus();
     } catch (error) {
       message.textContent = error.message || "Could not create ingest token.";
-    } finally { actionButtons.forEach((button) => { if (button) button.disabled = false; }); }
+    } finally {
+      actionButtons.forEach((button) => { if (button) button.disabled = false; });
+      if (!onboarding) await refreshIngestTokenStatus();
+    }
   };
   const refreshIngestTokenStatus = async () => {
     try {
