@@ -66,7 +66,7 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 			var intervals []float64
 			var previousRaw *timedGPSPoint
 			var previousAccepted *timedGPSPoint
-			var segmentDistance, segmentStartDistance float64
+			var segmentDistance float64
 			for _, point := range raw {
 				at, parseErr := time.Parse(time.RFC3339Nano, point.Timestamp)
 				if parseErr != nil {
@@ -89,7 +89,9 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 					if seconds > 0 {
 						intervals = append(intervals, seconds)
 						allIntervals = append(allIntervals, seconds)
-						if seconds > d.LongestGapSeconds { d.LongestGapSeconds = seconds }
+						if seconds > d.LongestGapSeconds {
+							d.LongestGapSeconds = seconds
+						}
 					}
 				}
 				previousRaw = &current
@@ -105,7 +107,9 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 					}
 					if seconds > 10 {
 						d.GapBreaks++
-						if segmentDistance > d.LongestContinuousMeters { d.LongestContinuousMeters = segmentDistance }
+						if segmentDistance > d.LongestContinuousMeters {
+							d.LongestContinuousMeters = segmentDistance
+						}
 						segmentDistance = 0
 						previousAccepted = &current
 						d.AcceptedSamples++
@@ -134,18 +138,27 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 		response.P90IntervalSeconds = percentile(allIntervals, 0.90)
 		response.P99IntervalSeconds = percentile(allIntervals, 0.99)
 		for _, d := range response.Workouts {
-			if d.LongestGapSeconds > response.LongestGapSeconds { response.LongestGapSeconds = d.LongestGapSeconds }
+			if d.LongestGapSeconds > response.LongestGapSeconds {
+				dummy := d.LongestGapSeconds
+				response.LongestGapSeconds = dummy
+			}
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
 }
 
 func percentile(values []float64, p float64) float64 {
-	if len(values) == 0 { return 0 }
+	if len(values) == 0 {
+		return 0
+	}
 	sorted := append([]float64(nil), values...)
 	sort.Float64s(sorted)
 	index := int(math.Ceil(p*float64(len(sorted)))) - 1
-	if index < 0 { index = 0 }
-	if index >= len(sorted) { index = len(sorted)-1 }
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(sorted) {
+		index = len(sorted) - 1
+	}
 	return math.Round(sorted[index]*100)/100
 }
