@@ -316,6 +316,7 @@
 
   let updatePollTimer = null;
   let updateCheckResult = null;
+  let updateRequestQueued = false;
   const updateInProgressStates = new Set(["checking", "downloading", "verifying", "installing"]);
 
   const renderUpdateStatus = (status) => {
@@ -324,8 +325,9 @@
     message.classList.toggle("error", status.state === "failed");
     message.textContent = status.message || status.state;
     const active = updateInProgressStates.has(status.state);
-    byId("apply-update").disabled = active;
-    byId("check-updates").disabled = active;
+    if (active || status.state === "succeeded" || status.state === "failed") updateRequestQueued = false;
+    byId("apply-update").disabled = active || updateRequestQueued;
+    byId("check-updates").disabled = active || updateRequestQueued;
     if (status.state === "succeeded") {
       byId("reload-after-update").hidden = false;
       byId("update-message").textContent = "Update installed. Reload HEX to load the matching application version.";
@@ -337,17 +339,22 @@
     }
   };
 
-  const pollUpdateStatus = async (attempt = 0) => {
+  const pollUpdateStatus = async (attempt = 0, waitingForStart = false) => {
     try {
       const status = await requestJSON("/api/updates/status");
       renderUpdateStatus(status);
-      if (updateInProgressStates.has(status.state)) {
-        updatePollTimer = window.setTimeout(() => pollUpdateStatus(0), 2500);
+      if (updateInProgressStates.has(status.state) || (waitingForStart && status.state === "idle" && attempt < 20)) {
+        updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
       } else {
+        if (waitingForStart && status.state === "idle") {
+          updateRequestQueued = false;
+          byId("update-message").textContent = "The update request did not start. Check that the HEX update service is enabled.";
+          byId("apply-update").disabled = false;
+        }
         updatePollTimer = null;
       }
     } catch (error) {
-      if (attempt < 60) updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1), 2500);
+      if (attempt < 60) updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
       else {
         byId("update-status-message").hidden = false;
         byId("update-status-message").textContent = error.message || "Update status is temporarily unavailable.";
@@ -388,7 +395,7 @@
       byId("update-message").textContent = error.message || "Could not check for updates.";
       byId("update-message").classList.add("error");
     } finally {
-      button.disabled = false;
+      button.disabled = updateRequestQueued;
     }
   };
 
@@ -402,11 +409,13 @@
       const response = await fetch("/api/updates", { method: "POST", cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Could not queue update (HTTP " + response.status + ").");
+      updateRequestQueued = true;
       byId("update-message").textContent = payload.message || "Update queued.";
-      await pollUpdateStatus();
+      await pollUpdateStatus(0, true);
     } catch (error) {
       byId("update-message").textContent = error.message || "Could not queue update.";
       byId("update-message").classList.add("error");
+      updateRequestQueued = false;
       button.disabled = false;
     }
   };
