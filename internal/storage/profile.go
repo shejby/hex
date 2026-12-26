@@ -18,6 +18,7 @@ type Profile struct {
 	WeeklyRunGoal        int     `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
 	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
+	AnnualMilestoneKM    float64 `json:"annual_milestone_km"`
 	OnboardingComplete   bool    `json:"onboarding_complete"`
 	CreatedAt            string  `json:"created_at"`
 	UpdatedAt            string  `json:"updated_at"`
@@ -26,9 +27,9 @@ type Profile struct {
 func (s *Store) GetProfile(ctx context.Context) (Profile, error) {
 	var p Profile
 	err := s.db.QueryRowContext(ctx, `SELECT id, name, activity_focus, distance_unit, timezone,
-		weekly_run_goal, weekly_distance_goal_km, annual_distance_goal_km, onboarding_complete, created_at, updated_at
+		weekly_run_goal, weekly_distance_goal_km, annual_distance_goal_km, annual_milestone_km, onboarding_complete, created_at, updated_at
 		FROM profiles WHERE id = 1`).Scan(&p.ID, &p.Name, &p.ActivityFocus, &p.DistanceUnit, &p.Timezone,
-		&p.WeeklyRunGoal, &p.WeeklyDistanceGoalKM, &p.AnnualDistanceGoalKM, &p.OnboardingComplete, &p.CreatedAt, &p.UpdatedAt)
+		&p.WeeklyRunGoal, &p.WeeklyDistanceGoalKM, &p.AnnualDistanceGoalKM, &p.AnnualMilestoneKM, &p.OnboardingComplete, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, ErrNotFound
 	}
@@ -59,11 +60,14 @@ func (s *Store) UpdateProfile(ctx context.Context, p Profile) (Profile, error) {
 	if p.AnnualDistanceGoalKM < 0 || p.AnnualDistanceGoalKM > 100000 {
 		return Profile{}, errors.New("annual distance goal must be between 0 and 100000 km")
 	}
+	if p.AnnualMilestoneKM < 0 || p.AnnualMilestoneKM > 100000 {
+		return Profile{}, errors.New("annual milestone interval must be between 0 and 100000 km")
+	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	_, err := s.db.ExecContext(ctx, `UPDATE profiles SET name=?, activity_focus=?, distance_unit=?, timezone=?,
-		weekly_run_goal=?, weekly_distance_goal_km=?, annual_distance_goal_km=?, updated_at=? WHERE id=1`,
+		weekly_run_goal=?, weekly_distance_goal_km=?, annual_distance_goal_km=?, annual_milestone_km=?, updated_at=? WHERE id=1`,
 		p.Name, p.ActivityFocus, p.DistanceUnit, p.Timezone, p.WeeklyRunGoal,
-		p.WeeklyDistanceGoalKM, p.AnnualDistanceGoalKM, now)
+		p.WeeklyDistanceGoalKM, p.AnnualDistanceGoalKM, p.AnnualMilestoneKM, now)
 	if err != nil {
 		return Profile{}, fmt.Errorf("update profile: %w", err)
 	}
