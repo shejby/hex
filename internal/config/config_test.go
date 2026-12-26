@@ -70,6 +70,7 @@ func TestValidateListenAddress(t *testing.T) {
 		{"127.0.0.1:0", true},
 		{"127.0.0.1:65536", true},
 		{"127.0.0.1:abc", true},
+		{"127.0.0.1:+8080", true},
 		{"bad host:8080", true},
 		{"-bad.example:8080", true},
 		{"bad-.example:8080", true},
