@@ -117,4 +117,3 @@ func summarizeRunningBucket(period string, bucket *runningBucket) runningPeriod 
 	}
 	return result
 }
-
