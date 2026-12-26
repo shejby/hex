@@ -50,6 +50,9 @@ server {
     listen 80;
     server_name hex.local;
 
+    # HEX logs safe route metadata itself; avoid request URLs and client IPs here.
+    access_log off;
+
     root /var/www/hex;
     index index.html;
 
