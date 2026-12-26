@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+TimeoutStartSec=10min
 ExecStart=/usr/local/libexec/hex-update
 User=root
 Group=root
