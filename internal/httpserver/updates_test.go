@@ -13,12 +13,12 @@ import (
 )
 
 type fakeUpdateManager struct {
-	info      updater.ReleaseInfo
-	status    updater.Status
-	checkErr  error
-	statusErr error
+	info       updater.ReleaseInfo
+	status     updater.Status
+	checkErr   error
+	statusErr  error
 	requestErr error
-	requested bool
+	requested  bool
 }
 
 func (f *fakeUpdateManager) Check(context.Context) (updater.ReleaseInfo, error) {
@@ -38,7 +38,7 @@ func TestUpdateCheckAPI(t *testing.T) {
 	manager := &fakeUpdateManager{info: updater.ReleaseInfo{
 		InstalledVersion: "v1.0.0", LatestVersion: "v1.1.0", UpdateAvailable: true,
 		Name: "HEX 1.1.0", Notes: "Synthetic notes",
-		ReleaseURL: "https://github.com/shejby/hex/releases/tag/v1.1.0",
+		ReleaseURL:  "https://github.com/shejby/hex/releases/tag/v1.1.0",
 		PublishedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
 	}}
 	server := newWithUpdateManager(nil, manager)
@@ -110,7 +110,7 @@ func TestUpdateRequestRejectsBodyAndConcurrentRequest(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		body string
-		err error
+		err  error
 		want int
 	}{
 		{name: "body", body: "arbitrary", want: http.StatusBadRequest},
