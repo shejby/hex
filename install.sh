@@ -168,6 +168,10 @@ hex_extract_ui() {
   done <<< "$entries"
 
   mapfile -t paths <<< "$entries"
+  if (( ${#paths[@]} != 3 )); then
+    printf "UI archive must contain exactly three files.\\n" >&2
+    return 1
+  fi
   for required in index.html assets/app.css assets/app.js; do
     if ! printf '%s\n' "${paths[@]}" | grep -Fxq "$required"; then
       printf 'UI archive is missing required file: %s\n' "$required" >&2
