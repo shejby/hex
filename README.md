@@ -72,6 +72,12 @@ You can run it from a source checkout:
 sudo bash ./install.sh
 ```
 
+To also install the matching UI archive and configure Nginx:
+
+```sh
+sudo bash ./install.sh --add-ui
+```
+
 Or download the installer and run it without cloning the repository yourself:
 
 ```sh
