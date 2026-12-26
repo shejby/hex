@@ -18,6 +18,7 @@ type Profile struct {
 	WeeklyRunGoal        int     `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
 	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
+	OnboardingComplete   bool    `json:"onboarding_complete"`
 	CreatedAt            string  `json:"created_at"`
 	UpdatedAt            string  `json:"updated_at"`
 }
@@ -25,9 +26,9 @@ type Profile struct {
 func (s *Store) GetProfile(ctx context.Context) (Profile, error) {
 	var p Profile
 	err := s.db.QueryRowContext(ctx, `SELECT id, name, activity_focus, distance_unit, timezone,
-		weekly_run_goal, weekly_distance_goal_km, annual_distance_goal_km, created_at, updated_at
+		weekly_run_goal, weekly_distance_goal_km, annual_distance_goal_km, onboarding_complete, created_at, updated_at
 		FROM profiles WHERE id = 1`).Scan(&p.ID, &p.Name, &p.ActivityFocus, &p.DistanceUnit, &p.Timezone,
-		&p.WeeklyRunGoal, &p.WeeklyDistanceGoalKM, &p.AnnualDistanceGoalKM, &p.CreatedAt, &p.UpdatedAt)
+		&p.WeeklyRunGoal, &p.WeeklyDistanceGoalKM, &p.AnnualDistanceGoalKM, &p.OnboardingComplete, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, ErrNotFound
 	}
@@ -67,4 +68,13 @@ func (s *Store) UpdateProfile(ctx context.Context, p Profile) (Profile, error) {
 		return Profile{}, fmt.Errorf("update profile: %w", err)
 	}
 	return s.GetProfile(ctx)
+}
+
+// CompleteOnboarding marks the initial profile and ingestion setup as complete.
+func (s *Store) CompleteOnboarding(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE profiles SET onboarding_complete=1, updated_at=? WHERE id=1", time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("complete onboarding: %w", err)
+	}
+	return nil
 }

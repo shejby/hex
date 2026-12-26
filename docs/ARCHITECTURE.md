@@ -28,7 +28,7 @@ Avoid microservices and background infrastructure until a concrete requirement j
 
 ## Profiles and goals
 
-HEX starts with one local profile and deliberately has no login or account authentication. The profile is stored in SQLite with a stable numeric ID; imports and workouts carry a profile ID so future multi-profile support can be added without redesigning the core records. The initial UI edits the local profile through `GET /api/profile` and `PUT /api/profile`. The initial profile stores display name, running focus, distance unit, IANA timezone, weekly run count goal, weekly distance goal, and annual distance goal. The first profile is created automatically as ID 1.
+HEX starts with one local profile and deliberately has no login or account authentication. The profile is stored in SQLite with a stable numeric ID; imports and workouts carry a profile ID so future multi-profile support can be added without redesigning the core records. The initial UI edits the local profile through `GET /api/profile` and `PUT /api/profile`. The initial profile stores display name, running focus, distance unit, IANA timezone, weekly run count goal, weekly distance goal, and annual distance goal. The first profile is created automatically as ID 1. Its onboarding state is persisted separately from profile edits: first use presents profile setup, then an optional HealthExport connection step. Existing installations with a named profile are marked as already onboarded by migration; profile preferences remain editable in Settings.
 
 The API is still intended for trusted local access only. Profile IDs are not an authentication or authorization boundary.
 

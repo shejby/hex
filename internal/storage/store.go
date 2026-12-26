@@ -23,6 +23,12 @@ var initialMigration string
 //go:embed migrations/002_profiles.sql
 var profilesMigration string
 
+//go:embed migrations/003_ingest_tokens.sql
+var ingestTokensMigration string
+
+//go:embed migrations/004_onboarding.sql
+var onboardingMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
@@ -84,7 +90,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []struct {
 		version int
 		script  string
-	}{{1, initialMigration}, {2, profilesMigration}}
+	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}}
 	for _, migration := range migrations {
 		var applied bool
 		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", migration.version).Scan(&applied); err != nil {
@@ -112,9 +118,17 @@ func (s *Store) migrate(ctx context.Context) error {
 	return nil
 }
 
-// Import archives exact source bytes and indexes supported workouts in one transaction.
-// Identical source documents are recognized by SHA-256 and are not processed twice.
+// Import keeps the original single-profile import behavior.
 func (s *Store) Import(ctx context.Context, doc healthimport.Document) (ImportResult, error) {
+	return s.ImportForProfile(ctx, 1, doc)
+}
+
+// ImportForProfile archives exact source bytes and indexes workouts for a profile.
+// Identical source documents are recognized by SHA-256 and are not processed twice.
+func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healthimport.Document) (ImportResult, error) {
+	if profileID < 1 {
+		return ImportResult{}, errors.New("profile ID must be positive")
+	}
 	if len(doc.Raw) == 0 {
 		return ImportResult{}, errors.New("source document bytes are required")
 	}
@@ -141,8 +155,8 @@ func (s *Store) Import(ctx context.Context, doc healthimport.Document) (ImportRe
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	result, err := tx.ExecContext(ctx, `INSERT INTO imports(sha256, export_date, range_start, range_end, workout_count, imported_at)
-		VALUES(?, ?, ?, ?, ?, ?)`, digest, doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, len(doc.Workouts), now)
+	result, err := tx.ExecContext(ctx, `INSERT INTO imports(profile_id, sha256, export_date, range_start, range_end, workout_count, imported_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?)`, profileID, digest, doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, len(doc.Workouts), now)
 	if err != nil {
 		return ImportResult{}, fmt.Errorf("record import: %w", err)
 	}
@@ -155,12 +169,12 @@ func (s *Store) Import(ctx context.Context, doc healthimport.Document) (ImportRe
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("encode workout: %w", err)
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO workouts(source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id)
-			VALUES(?, ?, ?, ?, ?, ?, ?)
+		_, err = tx.ExecContext(ctx, `INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id)
+			VALUES(?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(source_name, source_workout_id) DO UPDATE SET
-			workout_type=excluded.workout_type, start_date=excluded.start_date,
+			profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date,
 			end_date=excluded.end_date, payload_json=excluded.payload_json`,
-			workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
+			profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("store workout: %w", err)
 		}

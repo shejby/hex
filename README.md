@@ -24,9 +24,9 @@ The goal is to make personal health data portable and useful without handing it 
 
 ## Status
 
-HEX accepts HealthExport full-export JSON through `POST /api/imports`, preserves exact source documents privately, and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports profile and running-goal settings, HealthExport upload, import history, filtered workout browsing, individual workout details, and a weekly running dashboard with goal progress, a two-run streak threshold, and a four-week moving average.
+HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It preserves exact source documents privately and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI uses separate Overview, Workouts, Import, and Settings views. First use is a short profile and HealthExport connection flow; the profile form remains available later in Settings. The dashboard includes goal progress, a two-run streak threshold, and a four-week moving average.
 
-See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), and [HealthExport ingestion](docs/INGESTION.md).
 
 ## Development
 
@@ -45,7 +45,12 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 
 - `GET /healthz` — service health.
 - `GET /metrics` — Prometheus build metadata.
-- `POST /api/imports` — import a HealthExport full-export JSON document (16 MiB maximum).
+- `POST /api/imports` — manual HealthExport full-export JSON import (16 MiB maximum; intended for trusted local UI access).
+- `POST /api/ingest` — HealthExport import using `Authorization: Bearer <token>` (16 MiB maximum).
+- `GET /api/ingest-token` — report whether a profile token is configured, without returning the secret.
+- `POST /api/ingest-token` — rotate the profile's token; the new token is returned once.
+- `POST /api/onboarding/complete` — mark the initial profile and connection flow complete.
+- `DELETE /api/ingest-token` — revoke the profile's active token.
 - `GET /api/imports?limit=50&offset=0` — paginated import history.
 - `GET /api/workouts?limit=50&offset=0&from=<RFC3339>&to=<RFC3339>` — paginated workouts; optional inclusive start-time bounds.
 - `GET /api/workouts/{id}` — workout detail including source metric series and route.
@@ -53,7 +58,7 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 
 List responses contain `items` and `page` (`limit`, `offset`, `total`). Page size defaults to 50 and is capped at 100. Read APIs never return source archive paths or internal storage errors.
 
-The default loopback binding is intentional: this initial server has no built-in authentication and must not be exposed directly to an untrusted network. Workout detail includes personal data, including GPS route when present.
+The default loopback binding is intentional. The bearer token protects only `POST /api/ingest`; profile, token-management, manual-import, workout, and dashboard APIs still have no general user authentication. Do not expose the whole HEX site to an untrusted network without separately protecting it. Workout detail includes personal data, including GPS route when present.
 
 ## Deployment on Debian 13
 

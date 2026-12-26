@@ -32,6 +32,21 @@ type ProfileStore interface {
 	UpdateProfile(context.Context, storage.Profile) (storage.Profile, error)
 }
 
+type IngestTokenStore interface {
+	CreateIngestToken(context.Context, int64) (string, error)
+	HasIngestToken(context.Context, int64) (bool, error)
+	RevokeIngestToken(context.Context, int64) error
+	ResolveIngestToken(context.Context, string) (int64, error)
+}
+
+type ProfileImporter interface {
+	ImportForProfile(context.Context, int64, healthimport.Document) (storage.ImportResult, error)
+}
+
+type OnboardingStore interface {
+	CompleteOnboarding(context.Context) error
+}
+
 type healthResponse struct {
 	Status  string `json:"status"`
 	Service string `json:"service"`
@@ -55,8 +70,15 @@ func New(importer Importer) http.Handler {
 
 	reader, _ := importer.(Reader)
 	profiles, _ := importer.(ProfileStore)
+	tokens, _ := importer.(IngestTokenStore)
+	profileImporter, _ := importer.(ProfileImporter)
 	mux.HandleFunc("GET /api/profile", getProfile(profiles))
 	mux.HandleFunc("PUT /api/profile", updateProfile(profiles))
+	mux.HandleFunc("POST /api/onboarding/complete", completeOnboarding(importer))
+	mux.HandleFunc("GET /api/ingest-token", getIngestTokenStatus(tokens, profiles))
+	mux.HandleFunc("POST /api/ingest-token", createIngestToken(tokens, profiles))
+	mux.HandleFunc("DELETE /api/ingest-token", revokeIngestToken(tokens, profiles))
+	mux.HandleFunc("POST /api/ingest", ingestDocument(tokens, profileImporter))
 	mux.HandleFunc("GET /api/imports", listImports(reader))
 	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
 	mux.HandleFunc("GET /api/workouts/{id}", getWorkout(reader))
