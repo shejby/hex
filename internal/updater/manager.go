@@ -46,10 +46,10 @@ type ReleaseInfo struct {
 }
 
 type Status struct {
-	State      string    `json:"state"`
-	Version    string    `json:"version,omitempty"`
-	Message    string    `json:"message"`
-	UpdatedAt  time.Time `json:"updated_at,omitempty"`
+	State     string    `json:"state"`
+	Version   string    `json:"version,omitempty"`
+	Message   string    `json:"message"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
 }
 
 type Manager struct {
@@ -113,8 +113,7 @@ func (m *Manager) Status() (Status, error) {
 		return Status{State: "idle", Message: "No update has been run yet."}, nil
 	}
 	if err != nil {
-		return Status{}, fmt.Errorf("read update status: %w", err)
-	}
+		return Status{}, fmt.Errorf("read update status: %w", err)}
 	var status Status
 	if err := json.Unmarshal(data, &status); err != nil {
 		return Status{}, errors.New("update status file is invalid")
@@ -150,12 +149,10 @@ func (m *Manager) Request() error {
 	if _, err := io.WriteString(file, "apply\n"); err != nil {
 		_ = file.Close()
 		_ = os.Remove(m.requestFile)
-		return fmt.Errorf("write update request: %w", err)
-	}
+		return fmt.Errorf("write update request: %w", err)}
 	if err := file.Close(); err != nil {
 		_ = os.Remove(m.requestFile)
-		return fmt.Errorf("close update request: %w", err)
-	}
+		return fmt.Errorf("close update request: %w", err)}
 	return nil
 }
 
