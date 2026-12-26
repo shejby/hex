@@ -46,6 +46,7 @@ func New(importer Importer) http.Handler {
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /metrics", metrics)
 	mux.HandleFunc("POST /api/imports", importDocument(importer))
+
 	reader, _ := importer.(Reader)
 	mux.HandleFunc("GET /api/imports", listImports(reader))
 	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
@@ -92,32 +93,53 @@ func importDocument(importer Importer) http.HandlerFunc {
 			return
 		}
 		status := http.StatusCreated
-		if result.Duplicate { status = http.StatusOK }
+		if result.Duplicate {
+			status = http.StatusOK
+		}
 		writeJSON(w, status, result)
 	}
 }
 
 func listImports(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		limit, offset, ok := pagination(w, r)
-		if !ok { return }
+		if !ok {
+			return
+		}
 		items, page, err := reader.ListImports(r.Context(), limit, offset)
-		if err != nil { writeReadError(w, err); return }
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, pageResponse[storage.ImportRecord]{Items: items, Page: page})
 	}
 }
 
 func listWorkouts(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		limit, offset, ok := pagination(w, r)
-		if !ok { return }
+		if !ok {
+			return
+		}
 		from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
 		items, page, err := reader.ListWorkouts(r.Context(), limit, offset, from, to)
 		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) { writeError(w, http.StatusRequestTimeout, "request cancelled"); return }
-			if errors.Is(err, storage.ErrInvalidFilter) { writeError(w, http.StatusBadRequest, err.Error()); return }
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				writeError(w, http.StatusRequestTimeout, "request cancelled")
+				return
+			}
+			if errors.Is(err, storage.ErrInvalidFilter) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 			writeReadError(w, err)
 			return
 		}
@@ -127,12 +149,24 @@ func listWorkouts(reader Reader) http.HandlerFunc {
 
 func getWorkout(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		if err != nil || id < 1 { writeError(w, http.StatusBadRequest, "workout id must be a positive integer"); return }
+		if err != nil || id < 1 {
+			writeError(w, http.StatusBadRequest, "workout id must be a positive integer")
+			return
+		}
 		item, err := reader.GetWorkout(r.Context(), id)
-		if errors.Is(err, storage.ErrNotFound) { writeError(w, http.StatusNotFound, "workout not found"); return }
-		if err != nil { writeError(w, http.StatusInternalServerError, "could not read workout"); return }
+		if errors.Is(err, storage.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "workout not found")
+			return
+		}
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, item)
 	}
 }
@@ -141,18 +175,24 @@ func pagination(w http.ResponseWriter, r *http.Request) (int, int, bool) {
 	limit, offset := 50, 0
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 1 || value > 100 { writeError(w, http.StatusBadRequest, "limit must be between 1 and 100"); return 0, 0, false }
+		if err != nil || value < 1 || value > 100 {
+			writeError(w, http.StatusBadRequest, "limit must be between 1 and 100")
+			return 0, 0, false
+		}
 		limit = value
 	}
 	if raw := r.URL.Query().Get("offset"); raw != "" {
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 0 { writeError(w, http.StatusBadRequest, "offset must be zero or greater"); return 0, 0, false }
+		if err != nil || value < 0 || value > 1000000 {
+			writeError(w, http.StatusBadRequest, "offset must be between 0 and 1000000")
+			return 0, 0, false
+		}
 		offset = value
 	}
 	return limit, offset, true
 }
 
-func writeReadError(w http.ResponseWriter, err error) {
+func writeReadError(w http.ResponseWriter, _ error) {
 	writeError(w, http.StatusInternalServerError, "could not read stored data")
 }
 
