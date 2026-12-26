@@ -62,4 +62,3 @@ func calculateRunningRecords(workouts []storage.WorkoutSummary) runningRecordsRe
 	}
 	return result
 }
-
