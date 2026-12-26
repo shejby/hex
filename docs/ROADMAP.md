@@ -32,7 +32,14 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add pagination and bounded date filters.
 - [x] Ensure API responses never expose filesystem paths or secrets.
 
-## 3. Profiles and goals\n\n- [x] Add a local single-profile setup without authentication.\n- [x] Persist profile preferences and running goals in SQLite.\n- [x] Add a profile API and setup form.\n- [ ] Scope all records and API queries to a profile before multi-profile support.\n\n## 4. Initial UI
+## 3. Profiles and goals
+
+- [x] Add a local single-profile setup without authentication.
+- [x] Persist profile preferences and running goals in SQLite.
+- [x] Add a profile API and setup form.
+- [ ] Scope all records and API queries to a profile before multi-profile support.
+
+## 4. Initial UI
 
 - [x] Add a responsive static UI shell with HealthExport upload and service/build status.
 - [x] Show import history and status from read APIs.
