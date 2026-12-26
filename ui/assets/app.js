@@ -125,8 +125,8 @@
   if (profileForm) {
     profileForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const button = profileForm.querySelector("button[type=submit]");
-      button.disabled = true;
+      const controls = Array.from(profileForm.querySelectorAll("input, select, button"));
+      controls.forEach((control) => { control.disabled = true; });
       byId("profile-message").textContent = "Saving profile…";
       byId("profile-message").classList.remove("error");
       try {
@@ -153,7 +153,7 @@
       } catch (error) {
         byId("profile-message").textContent = "Save failed · " + (error.message || "Could not save profile.");
         byId("profile-message").classList.add("error");
-      } finally { button.disabled = false; }
+      } finally { controls.forEach((control) => { control.disabled = false; }); }
     });
     profileForm.addEventListener("input", () => {
       if (profileSavedSnapshot && profileValues() !== profileSavedSnapshot) {
