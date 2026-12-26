@@ -17,6 +17,10 @@ API_URL="https://api.github.com/repos/$REPO/releases"
 TMP_DIR=""
 BACKUP_BINARY=""
 BACKUP_SERVICE=""
+BACKUP_UPDATE_HELPER=""
+BACKUP_UPDATE_SERVICE=""
+BACKUP_UPDATE_PATH=""
+BACKUP_UPDATE_TMPFILES=""
 SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
@@ -304,7 +308,13 @@ on_exit() {
         log "WARNING: could not restore the previous binary; inspect $BIN_DIR/hex and $BACKUP_BINARY"
       fi
       install -o root -g root -m 0644 "$BACKUP_SERVICE" "$SERVICE_FILE"
+      [[ -z "$BACKUP_UPDATE_HELPER" ]] || install -o root -g root -m 0750 "$BACKUP_UPDATE_HELPER" /usr/local/libexec/hex-update
+      [[ -z "$BACKUP_UPDATE_SERVICE" ]] || install -o root -g root -m 0644 "$BACKUP_UPDATE_SERVICE" /etc/systemd/system/hex-update.service
+      [[ -z "$BACKUP_UPDATE_PATH" ]] || install -o root -g root -m 0644 "$BACKUP_UPDATE_PATH" /etc/systemd/system/hex-update.path
+      [[ -z "$BACKUP_UPDATE_TMPFILES" ]] || install -o root -g root -m 0644 "$BACKUP_UPDATE_TMPFILES" /etc/tmpfiles.d/hex-update.conf
+      systemd-tmpfiles --create /etc/tmpfiles.d/hex-update.conf >/dev/null 2>&1 || true
       systemctl daemon-reload || true
+      systemctl restart hex-update.path >/dev/null 2>&1 || true
       if (( SERVICE_WAS_ACTIVE )); then
         systemctl restart hex.service || true
       else
@@ -413,6 +423,10 @@ if [[ -f "$SERVICE_FILE" ]]; then
 fi
 if hex_is_upgrade "$HAD_BINARY" "$HAD_SERVICE"; then
   IS_UPGRADE=1
+  [[ ! -f /usr/local/libexec/hex-update ]] || { BACKUP_UPDATE_HELPER="$TMP_DIR/hex-update.previous"; cp -a /usr/local/libexec/hex-update "$BACKUP_UPDATE_HELPER"; }
+  [[ ! -f /etc/systemd/system/hex-update.service ]] || { BACKUP_UPDATE_SERVICE="$TMP_DIR/hex-update.service.previous"; cp -a /etc/systemd/system/hex-update.service "$BACKUP_UPDATE_SERVICE"; }
+  [[ ! -f /etc/systemd/system/hex-update.path ]] || { BACKUP_UPDATE_PATH="$TMP_DIR/hex-update.path.previous"; cp -a /etc/systemd/system/hex-update.path "$BACKUP_UPDATE_PATH"; }
+  [[ ! -f /etc/tmpfiles.d/hex-update.conf ]] || { BACKUP_UPDATE_TMPFILES="$TMP_DIR/hex-update-tmpfiles.previous"; cp -a /etc/tmpfiles.d/hex-update.conf "$BACKUP_UPDATE_TMPFILES"; }
 fi
 
 hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
