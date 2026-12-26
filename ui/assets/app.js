@@ -633,7 +633,25 @@
     const maxDistance = Math.max(1,
       ...weeks.map((week) => week.distance_km * factor),
       ...weeks.map((week) => (week.average_4_week_km || 0) * factor));
-    for (const week of weeks) {
+    const axis = document.createElement("div");
+    axis.className = "running-chart-axis";
+    for (const value of [maxDistance, maxDistance / 2, 0]) {
+      const label = document.createElement("span");
+      label.textContent = formatNumber(value, 0) + " " + unit;
+      axis.appendChild(label);
+    }
+    const plot = document.createElement("div");
+    plot.className = "running-chart-plot";
+    const columns = document.createElement("div");
+    columns.className = "running-chart-columns";
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "running-average-line");
+    svg.setAttribute("viewBox", "0 0 1200 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    const coords = [];
+    weeks.forEach((week, index) => {
       const column = document.createElement("div");
       column.className = "running-week";
       const bars = document.createElement("div");
@@ -644,18 +662,25 @@
       bar.style.height = Math.max(1, week.distance_km * factor / maxDistance * 100) + "%";
       bars.appendChild(bar);
       if (week.average_4_week_km != null) {
-        const average = document.createElement("span");
-        average.className = "running-average";
-        average.style.bottom = Math.min(100, week.average_4_week_km * factor / maxDistance * 100) + "%";
-        average.title = "4-week average: " + formatNumber(week.average_4_week_km * factor, 1) + " " + unit;
-        bars.appendChild(average);
+        const average = week.average_4_week_km * factor;
+        const x = weeks.length === 1 ? 600 : index / (weeks.length - 1) * 1200;
+        const y = 100 - average / maxDistance * 100;
+        coords.push((coords.length ? "L" : "M") + x + " " + y);
       }
       const label = document.createElement("small");
       const date = new Date(week.start_date + "T12:00:00");
       label.textContent = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
       column.append(bars, label);
-      chart.appendChild(column);
+      columns.appendChild(column);
+    });
+    if (coords.length > 1) {
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", coords.join(" "));
+      path.setAttribute("class", "running-average-path");
+      svg.appendChild(path);
     }
+    plot.append(columns, svg);
+    chart.append(axis, plot);
   };
 
   document.querySelectorAll("[data-view-target]").forEach((button) => {
