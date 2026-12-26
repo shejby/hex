@@ -1,7 +1,9 @@
 package storage
 
 import (
+	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -43,6 +45,26 @@ func TestReadImportsAndWorkouts(t *testing.T) {
 	detail, err := store.GetWorkout(context.Background(), workouts[0].ID)
 	if err != nil || detail.FirstImportID != imports[0].ID || string(detail.Workout.Route) != "[]" {
 		t.Fatalf("detail=%+v err=%v", detail, err)
+	}
+	var exported bytes.Buffer
+	count, err := store.WriteWorkoutsCSV(context.Background(), &exported, "", "")
+	if err != nil || count != 1 {
+		t.Fatalf("CSV export count=%d err=%v", count, err)
+	}
+	csvRows, err := csv.NewReader(&exported).ReadAll()
+	if err != nil || len(csvRows) != 2 {
+		t.Fatalf("CSV rows=%v err=%v", csvRows, err)
+	}
+	if got := csvRows[0]; len(got) != 11 || got[0] != "source_name" || got[8] != "duration_seconds" {
+		t.Fatalf("unexpected CSV header: %v", got)
+	}
+	if got := csvRows[1]; got[1] != "synthetic-read-001" || got[4] != "2001-02-03T03:00:00Z" || got[6] != "5000" || got[7] != "m" || got[8] != "1800" {
+		t.Fatalf("unexpected CSV workout row: %v", got)
+	}
+	var filtered bytes.Buffer
+	filteredCount, err := store.WriteWorkoutsCSV(context.Background(), &filtered, "2001-02-04T00:00:00Z", "")
+	if err != nil || filteredCount != 0 {
+		t.Fatalf("filtered CSV count=%d err=%v", filteredCount, err)
 	}
 	if _, err := store.GetWorkout(context.Background(), 999); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing error=%v", err)

@@ -97,7 +97,7 @@ journalctl -u hex -f
 curl http://127.0.0.1:8080/healthz
 ```
 
-Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The optional `--add-ui` mode installs Nginx and creates a site configuration only when one does not already exist. See [the Nginx deployment guide](docs/deployment/nginx.md).
+Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The optional `--add-ui` mode installs Nginx and creates a site configuration only when one does not already exist. See [the Nginx deployment guide](docs/deployment/nginx.md). See [backup and restore](docs/BACKUP_RESTORE.md) and the [workout CSV export contract](docs/WORKOUT_EXPORT.md).
 
 ## Data and privacy
 

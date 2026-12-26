@@ -206,7 +206,9 @@
             <div class="filter-actions">
               <button type="submit">Apply filters</button>
               <button class="button-quiet" id="clear-filters" type="button">Clear</button>
+              <button class="button-quiet" id="export-workouts-csv" type="button">Export CSV ↓</button>
             </div>
+            <p class="muted filter-export-note">Exports every matching workout, not only the current page. GPS routes and per-sample health data are excluded.</p>
           </form>
           <div id="workout-message" class="inline-message" role="status" aria-live="polite">Loading workouts…</div>
           <div class="table-wrap" id="workout-table-wrap" hidden>

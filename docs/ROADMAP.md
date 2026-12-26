@@ -65,6 +65,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.
 - [ ] Add export and interoperability options.
+  - [x] Add a documented, filtered workout-summary CSV export.
 - [x] Improve dashboards based on actual use (running overview, annual progress, dedicated Stats view, training history, and all-time records).
 
 ### Running analytics and statistics

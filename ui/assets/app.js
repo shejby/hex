@@ -756,6 +756,18 @@
     loadWorkouts();
   });
 
+  byId("export-workouts-csv").addEventListener("click", () => {
+    const params = new URLSearchParams();
+    if (state.filters.from) {
+      params.set("from", new Date(state.filters.from + "T00:00:00").toISOString());
+    }
+    if (state.filters.to) {
+      params.set("to", new Date(state.filters.to + "T23:59:59.999").toISOString());
+    }
+    const query = params.toString();
+    window.location.assign("/api/workouts/export.csv" + (query ? "?" + query : ""));
+  });
+
   for (const kind of ["workouts", "imports"]) {
     const prefix = kind === "workouts" ? "workout" : "imports";
     byId(prefix + "-prev").addEventListener("click", () => {
