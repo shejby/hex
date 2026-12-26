@@ -12,7 +12,7 @@ import (
 )
 
 type runningEffortTarget struct {
-	Label string
+	Label  string
 	Meters float64
 }
 
@@ -33,19 +33,19 @@ var runningEffortTargets = []runningEffortTarget{
 }
 
 type runningEffortResponse struct {
-	Label string `json:"label"`
-	DistanceMeters float64 `json:"distance_meters"`
-	DurationSeconds float64 `json:"duration_seconds"`
-	PaceSecondsPerKM float64 `json:"pace_seconds_per_km"`
-	Date string `json:"date"`
-	WorkoutID int64 `json:"workout_id"`
+	Label             string  `json:"label"`
+	DistanceMeters    float64 `json:"distance_meters"`
+	DurationSeconds   float64 `json:"duration_seconds"`
+	PaceSecondsPerKM  float64 `json:"pace_seconds_per_km"`
+	Date              string  `json:"date"`
+	WorkoutID         int64   `json:"workout_id"`
 }
 
 type gpsRoutePoint struct {
-	Latitude float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Timestamp string `json:"timestamp"`
-	HorizontalAccuracy *float64 `json:"horizontal_accuracy"`
+	Latitude            float64  `json:"latitude"`
+	Longitude           float64  `json:"longitude"`
+	Timestamp           string   `json:"timestamp"`
+	HorizontalAccuracy  *float64 `json:"horizontal_accuracy"`
 }
 
 type timedGPSPoint struct {
@@ -131,12 +131,12 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 				continue
 			}
 			response = append(response, runningEffortResponse{
-				Label: target.Label,
-				DistanceMeters: target.Meters,
-				DurationSeconds: best[i].duration,
+				Label:            target.Label,
+				DistanceMeters:   target.Meters,
+				DurationSeconds:  best[i].duration,
 				PaceSecondsPerKM: best[i].duration / (target.Meters / 1000),
-				Date: best[i].date,
-				WorkoutID: best[i].workoutID,
+				Date:             best[i].date,
+				WorkoutID:        best[i].workoutID,
 			})
 		}
 		if cacheEnabled {
