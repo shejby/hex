@@ -2,6 +2,12 @@
 
 **Health data, under your control.**
 
+**Install / update (latest release):**
+
+```sh
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash
+```
+
 HEX is a self-hosted application for importing, storing, processing, and exploring personal health data.
 
 The goal is to make personal health data portable and useful without handing it to another hosted platform. HEX is designed for a single owner and a small, understandable deployment.
