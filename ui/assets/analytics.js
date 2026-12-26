@@ -29,7 +29,7 @@
     byId("annual-progress-meta").textContent = goal > 0
       ? number(remaining) + " " + unit + " to go · " + number(percent) + "% complete"
       : "Set an annual distance goal in Settings to track progress.";
-    const milestone = goal > 0 && total < goal ? Math.min(goal, Math.ceil((total + 0.000001) / 100) * 100) : null;
+    const milestone = goal > 0 && total < goal ? Math.min(goal, Math.ceil((total + 0.000001) / Math.max(1, Number(profile.annual_milestone_km || 100))) * Math.max(1, Number(profile.annual_milestone_km || 100))) : null;
     byId("annual-progress-milestone").textContent = milestone != null
       ? "Next milestone: " + number(milestone) + " " + unit + " · " + number(Math.max(0, milestone - total)) + " " + unit + " to go"
       : goal > 0 ? "Annual goal reached. Great work!" : "";
