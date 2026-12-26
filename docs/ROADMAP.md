@@ -53,19 +53,19 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 5. Reliable self-hosting
 
-- [x] Add configuration validation and safe network defaults.
+- [x] Validate runtime configuration and use safe network defaults, including loopback-first listening and private storage permissions.
 - [x] Provide a systemd deployment and installer.
 - [x] Document optional Nginx LAN setup and reverse-proxy configuration.
-- [x] Document authentication requirements for remote access.
+- [x] Document authentication requirements and security implications for remote access.
 - [x] Add database and source-archive backup/restore procedures.
-- [x] Add operational logging that excludes personal health data.
+- [x] Add privacy-safe operational logging that excludes request contents, identifiers, and personal health data.
 
 ## 6. Expand carefully
 
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.
 - [ ] Add export and interoperability options.
-  - [x] Add a documented, filtered workout-summary CSV export.
+  - [x] Add a documented, filtered workout-summary CSV export, with stable columns, date filters, and spreadsheet formula-injection mitigation.
 - [x] Improve dashboards based on actual use (running overview, annual progress, dedicated Stats view, training history, and all-time records).
 
 ### Running analytics and statistics
@@ -76,6 +76,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Calculate GPS-based best efforts from 400 m through marathon distance, with route-quality filtering and distance interpolation.
 - [x] Keep occasional inaccurate GPS samples from fragmenting otherwise valid route segments.
 - [x] Add annual distance progress and configurable milestone intervals.
+- [x] Show training history at monthly, quarterly, and yearly resolutions, with labelled distance Y-axes and profile-selected units.
 - [x] Move all-time records, best efforts, and training history into a dedicated Stats view; keep Overview focused on the current week and weekly distance.
 
 ## 7. Settings, navigation, and application UX
@@ -92,7 +93,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 ## 8. In-application updates
 
 - [x] Design a safe, user-initiated update flow accessible from the UI.
-- [x] Show the installed version, available version, and release notes before applying an update.
+- [x] Show the installed version, available version, publication details, official release link, and release notes before applying an update.
 - [x] Provide clear update progress, success, and failure states, including recovery guidance.
 - [x] Reuse the existing verified release/checksum and installer update mechanisms rather than introducing an unaudited updater.
 - [x] Restrict update execution to a narrowly scoped, privileged operation; never expose arbitrary command execution through the UI or API.
