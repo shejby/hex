@@ -13,6 +13,7 @@ import (
 	"github.com/shejby/hex/internal/buildinfo"
 	"github.com/shejby/hex/internal/healthimport"
 	"github.com/shejby/hex/internal/storage"
+	"github.com/shejby/hex/internal/updater"
 )
 
 const maxImportBytes int64 = 512 << 20
@@ -66,10 +67,24 @@ type pageResponse[T any] struct {
 }
 
 // New returns the HTTP handler for the HEX API.
+type UpdateManager interface {
+	Check(context.Context) (updater.ReleaseInfo, error)
+	Status() (updater.Status, error)
+	Request() error
+}
+
+// New returns the HTTP handler for the HEX API.
 func New(importer Importer) http.Handler {
+	return newWithUpdateManager(importer, updater.NewManager(buildinfo.Version))
+}
+
+func newWithUpdateManager(importer Importer, updates UpdateManager) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /metrics", metrics)
+	mux.HandleFunc("GET /api/updates", checkUpdates(updates))
+	mux.HandleFunc("GET /api/updates/status", updateStatus(updates))
+	mux.HandleFunc("POST /api/updates", requestUpdate(updates))
 	reader, _ := importer.(Reader)
 	profiles, _ := importer.(ProfileStore)
 	tokens, _ := importer.(IngestTokenStore)
