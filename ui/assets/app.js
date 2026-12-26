@@ -59,16 +59,18 @@
       if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
     if (view === "settings") setSettingsSection(activeSettingsSection, { syncUrl: false });
+    else if (activeSettingsSection === "connection") {
+      byId("ingest-token-output").hidden = true;
+      byId("ingest-token-value").textContent = "";
+    }
     if (options.syncUrl !== false) writeRoute({ view, section: activeSettingsSection }, options.replace === true);
   };
   const applyRoute = () => {
     const route = parseRoute();
     if (route.view === "settings") activeSettingsSection = route.section;
     setAppView(route.view, { syncUrl: false });
-    if (route.view === "settings") setSettingsSection(route.section, { syncUrl: false });
   };
   window.addEventListener("popstate", applyRoute);
-  window.addEventListener("hashchange", applyRoute);
   const showOnboardingProfile = () => {
     byId("intro-panel").hidden = true;
     byId("primary-nav").hidden = true;
@@ -94,7 +96,6 @@
     byId("settings-nav").hidden = false;
     if (route.view === "settings") activeSettingsSection = route.section;
     setAppView(route.view, { syncUrl: false });
-    if (route.view === "settings") setSettingsSection(route.section, { syncUrl: false });
     writeRoute(route, true);
   };
   const copyText = async (target, messageElement, label) => {
