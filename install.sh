@@ -25,11 +25,11 @@ for arg in "$@"; do
   case "$arg" in
     --add-ui) ADD_UI=1 ;;
     -h|--help)
-      printf "Usage: sudo bash install.sh [--add-ui]\\n"
-      printf "  --add-ui  Also install the version-matched UI and configure Nginx.\\n"
+      printf "Usage: sudo bash install.sh [--add-ui]\n"
+      printf "  --add-ui  Also install the version-matched UI and configure Nginx.\n"
       exit 0
       ;;
-    *) printf "[hex-install] ERROR: Unknown argument: %s\\n" "$arg" >&2; exit 2 ;;
+    *) printf "[hex-install] ERROR: Unknown argument: %s\n" "$arg" >&2; exit 2 ;;
   esac
 done
 
@@ -163,14 +163,14 @@ hex_extract_ui() {
   while IFS= read -r entry; do
     case "$entry" in
       index.html|assets/app.css|assets/app.js) ;;
-      *) printf 'UI archive contains an unexpected path: %s\\n' "$entry" >&2; return 1 ;;
+      *) printf 'UI archive contains an unexpected path: %s\n' "$entry" >&2; return 1 ;;
     esac
   done <<< "$entries"
 
   mapfile -t paths <<< "$entries"
   for required in index.html assets/app.css assets/app.js; do
-    if ! printf '%s\\n' "${paths[@]}" | grep -Fxq "$required"; then
-      printf 'UI archive is missing required file: %s\\n' "$required" >&2
+    if ! printf '%s\n' "${paths[@]}" | grep -Fxq "$required"; then
+      printf 'UI archive is missing required file: %s\n' "$required" >&2
       return 1
     fi
   done
@@ -183,7 +183,7 @@ hex_install_ui_files() {
   local source="$1"
   local destination="$2"
   [[ -s "$source/index.html" && -s "$source/assets/app.css" && -s "$source/assets/app.js" ]] || {
-    printf 'Extracted HEX UI is incomplete.\\n' >&2
+    printf 'Extracted HEX UI is incomplete.\n' >&2
     return 1
   }
   install -d -o root -g root -m 0755 "$destination" "$destination/assets"
@@ -232,13 +232,13 @@ server {
 NGINX
     chmod 0644 "$config_file"
   else
-    printf 'Keeping existing Nginx configuration: %s\\n' "$config_file"
+    printf 'Keeping existing Nginx configuration: %s\n' "$config_file"
   fi
 
   if [[ ! -e "$enabled_link" && ! -L "$enabled_link" ]]; then
     ln -s "$config_file" "$enabled_link"
   else
-    printf 'Keeping existing Nginx enabled-site entry: %s\\n' "$enabled_link"
+    printf 'Keeping existing Nginx enabled-site entry: %s\n' "$enabled_link"
   fi
 }
 
@@ -384,7 +384,7 @@ if (( ADD_UI )); then
   curl --fail --silent --show-error --location "$BASE_URL/$UI_ASSET" -o "$UI_ARCHIVE"
   (
     cd "$TMP_DIR"
-    grep -E "^[a-fA-F0-9]{64}[[:space:]]+\\*?$UI_ASSET$" "$CHECKSUMS" > expected-ui-checksum.txt || die "No checksum entry for $UI_ASSET."
+    grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$UI_ASSET$" "$CHECKSUMS" > expected-ui-checksum.txt || die "No checksum entry for $UI_ASSET."
     sha256sum --check --status expected-ui-checksum.txt || die "SHA-256 verification failed for $UI_ASSET."
   )
   UI_EXTRACT_DIR="$TMP_DIR/ui-extracted"
