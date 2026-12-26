@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if (( $# != 0 )); then
+  printf '[hex-update] This helper accepts no arguments.\n' >&2
+  exit 2
+fi
+
+readonly REQUEST_FILE="/run/hex-update/request"
+readonly STATUS_DIR="/var/lib/hex-update"
+readonly STATUS_FILE="$STATUS_DIR/status.json"
+readonly REPO="shejby/hex"
+readonly RELEASE_API="https://api.github.com/repos/$REPO/releases/latest"
+readonly RELEASE_BASE="https://github.com/$REPO/releases/download"
+
+install -d -o root -g hex -m 0750 "$STATUS_DIR"
+exec 9>/run/hex-update.lock
+if ! flock -n 9; then
+  exit 0
+fi
+write_status() {
+  local state="$1"
+  local version="${2:-}"
+  local message="$3"
+  local timestamp tmp
+  timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  tmp="$STATUS_FILE.tmp.$$"
+  printf '{"state":"%s","version":"%s","message":"%s","updated_at":"%s"}\n' \
+    "$state" "$version" "$message" "$timestamp" > "$tmp"
+  chown root:hex "$tmp"
+  chmod 0640 "$tmp"
+  mv -f -- "$tmp" "$STATUS_FILE"
+}
+
+fail_update() {
+  write_status "failed" "$RELEASE_VERSION" "Update failed. Check journalctl -u hex-update.service for recovery details."
+  printf '[hex-update] %s\n' "$*" >&2
+  exit 1
+}
+RELEASE_VERSION="unknown"
+write_status "checking" "" "Checking the latest official HEX release."
+rm -f -- "$REQUEST_FILE"
+TMP_DIR="$(mktemp -d -t hex-update.XXXXXX)"
+cleanup() { rm -rf -- "$TMP_DIR"; }
+trap cleanup EXIT
+
+RELEASE_JSON="$TMP_DIR/release.json"
+if ! curl --fail --silent --show-error --location "$RELEASE_API" -o "$RELEASE_JSON"; then
+  fail_update "Could not retrieve the latest release metadata."
+fi
+RELEASE_VERSION="$(sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' "$RELEASE_JSON" | head -n1)"
+if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  fail_update "Latest release tag is invalid."
+fi
+
+ASSET="hex-install.sh"
+BASE_URL="$RELEASE_BASE/$RELEASE_VERSION"
+INSTALLER="$TMP_DIR/$ASSET"
+CHECKSUMS="$TMP_DIR/checksums.txt"
+write_status "downloading" "$RELEASE_VERSION" "Downloading the verified HEX installer."
+if ! curl --fail --silent --show-error --location "$BASE_URL/$ASSET" -o "$INSTALLER"; then
+  fail_update "Could not download the release installer."
+fi
+if ! curl --fail --silent --show-error --location "$BASE_URL/checksums.txt" -o "$CHECKSUMS"; then
+  fail_update "Could not download release checksums."
+fi
+write_status "verifying" "$RELEASE_VERSION" "Verifying the installer checksum."
+(
+  cd "$TMP_DIR"
+  grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$ASSET$" "$CHECKSUMS" > expected-checksum.txt || exit 1
+  sha256sum --check --status expected-checksum.txt
+) || fail_update "Release installer checksum verification failed."
+
+write_status "installing" "$RELEASE_VERSION" "Installing the verified release. HEX may restart briefly."
+if ! HEX_VERSION="$RELEASE_VERSION" HEX_INSTALLER_SKIP_PREREQS=1 bash "$INSTALLER"; then
+  fail_update "The installer failed. It preserves the previous installation when an upgrade cannot pass its health check."
+fi
+
+write_status "succeeded" "$RELEASE_VERSION" "HEX was updated successfully."
+printf '[hex-update] Updated HEX to %s.\n' "$RELEASE_VERSION"

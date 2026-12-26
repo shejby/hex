@@ -8,6 +8,22 @@ bash -n "$ROOT/install.sh" || {
   printf 'FAIL: installer has invalid Bash syntax\\n' >&2
   exit 1
 }
+bash -n "$ROOT/scripts/hex-update" || {
+  printf 'FAIL: update helper has invalid Bash syntax\\n' >&2
+  exit 1
+}
+grep -Fq 'PathExists=/run/hex-update/request' "$ROOT/deploy/hex-update.path" || {
+  printf 'FAIL: update path unit must watch the fixed request path\\n' >&2
+  exit 1
+}
+grep -Fq 'ExecStart=/usr/local/libexec/hex-update' "$ROOT/deploy/hex-update.service" || {
+  printf 'FAIL: update service must run only the fixed helper\\n' >&2
+  exit 1
+}
+grep -Fq 'ReadWritePaths=/opt/hex/data /run/hex-update' "$ROOT/deploy/hex.service" || {
+  printf 'FAIL: HEX service must be allowed to create update requests\\n' >&2
+  exit 1
+}
 grep -Fq 'install.sh' "$ROOT/.github/workflows/release.yml" || {
   printf 'FAIL: release workflow must publish the standalone installer\\n' >&2
   exit 1
@@ -95,22 +111,38 @@ pass "create optional Nginx site without overwriting existing config"
 mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
 printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
 printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"
-chmod 0755 "$TMP/source/hex"
+printf '#!/bin/sh\\necho synthetic-update\\n' > "$TMP/source/hex-update"
+printf '[Unit]\\nDescription=Synthetic update service\\n' > "$TMP/source/hex-update.service"
+printf '[Path]\\nPathExists=/run/hex-update/request\\n' > "$TMP/source/hex-update.path"
+printf 'd /run/hex-update 0730 root hex -\\n' > "$TMP/source/hex-update-tmpfiles.conf"
+chmod 0755 "$TMP/source/hex" "$TMP/source/hex-update"
 
-tar -czf "$TMP/root.tar.gz" -C "$TMP/source" hex hex.service
+tar -czf "$TMP/root.tar.gz" -C "$TMP/source" hex hex.service hex-update hex-update.service hex-update.path hex-update-tmpfiles.conf
 hex_extract_release "$TMP/root.tar.gz" "$TMP/extracted-root"
 [[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "root-level archive extraction"
 cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "root-level binary contents"
-pass "extract root-level release archive"
+cmp -s "$TMP/source/hex-update" "$HEX_EXTRACTED_UPDATE_HELPER" || fail "root-level update helper"
+pass "extract root-level release archive and update agent"
 
 mkdir -p "$TMP/prefix/package"
 cp "$TMP/source/hex" "$TMP/prefix/package/hex"
 cp "$TMP/source/hex.service" "$TMP/prefix/package/hex.service"
+cp "$TMP/source/hex-update" "$TMP/prefix/package/hex-update"
+cp "$TMP/source/hex-update.service" "$TMP/prefix/package/hex-update.service"
+cp "$TMP/source/hex-update.path" "$TMP/prefix/package/hex-update.path"
+cp "$TMP/source/hex-update-tmpfiles.conf" "$TMP/prefix/package/hex-update-tmpfiles.conf"
 tar -czf "$TMP/prefix.tar.gz" -C "$TMP/prefix" package
 hex_extract_release "$TMP/prefix.tar.gz" "$TMP/extracted-prefix"
 [[ -x "$HEX_EXTRACTED_BINARY" && -s "$HEX_EXTRACTED_SERVICE" ]] || fail "prefixed archive extraction"
 cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "prefixed binary contents"
-pass "extract prefixed release archive"
+cmp -s "$TMP/source/hex-update" "$HEX_EXTRACTED_UPDATE_HELPER" || fail "prefixed update helper"
+pass "extract prefixed release archive and update agent"
+
+tar -czf "$TMP/legacy.tar.gz" -C "$TMP/source" hex hex.service
+hex_extract_release "$TMP/legacy.tar.gz" "$TMP/extracted-legacy" || fail "legacy release archive should remain installable"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "legacy archive binary contents"
+[[ -z "$HEX_EXTRACTED_UPDATE_HELPER" ]] || fail "legacy archive must not invent updater assets"
+pass "retain compatibility with legacy release archives"
 
 printf 'not a valid release archive\n' > "$TMP/invalid.tar.gz"
 if hex_extract_release "$TMP/invalid.tar.gz" "$TMP/invalid-out" 2>/dev/null; then

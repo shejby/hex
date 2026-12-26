@@ -26,3 +26,10 @@ grep -Fq 'window.addEventListener("popstate", applyRoute)' ui/assets/app.js
 grep -Fq '"#/settings/"' ui/assets/app.js
 grep -Fq 'data-settings-target="connection"' ui/index.html
 grep -Fq 'selection.addRange(range)' ui/assets/app.js
+
+grep -Fq 'data-settings-target="updates"' ui/index.html
+grep -Fq 'id="apply-update"' ui/index.html
+grep -Fq 'id="update-release-notes"' ui/index.html
+grep -Fq 'fetch("/api/updates", { method: "POST", cache: "no-store" })' ui/assets/app.js
+grep -Fq 'window.setTimeout(() => pollUpdateStatus' ui/assets/app.js
+grep -Fq 'target="_blank" rel="noopener noreferrer"' ui/index.html

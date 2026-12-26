@@ -90,13 +90,13 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 8. In-application updates
 
-- [ ] Design a safe, user-initiated update flow accessible from the UI.
-- [ ] Show the installed version, available version, and release notes before applying an update.
-- [ ] Provide clear update progress, success, and failure states, including recovery guidance.
-- [ ] Reuse the existing verified release/checksum and installer update mechanisms rather than introducing an unaudited updater.
-- [ ] Restrict update execution to a narrowly scoped, privileged operation; never expose arbitrary command execution through the UI or API.
-- [ ] Preserve configuration and application data, and retain the installer invariant that `hex.service` is never removed or uninstalled, including on failed updates and rollback.
-- [ ] Document update prerequisites, permissions, rollback behavior, and remote-access security implications.
+- [x] Design a safe, user-initiated update flow accessible from the UI.
+- [x] Show the installed version, available version, and release notes before applying an update.
+- [x] Provide clear update progress, success, and failure states, including recovery guidance.
+- [x] Reuse the existing verified release/checksum and installer update mechanisms rather than introducing an unaudited updater.
+- [x] Restrict update execution to a narrowly scoped, privileged operation; never expose arbitrary command execution through the UI or API.
+- [x] Preserve configuration and application data, and retain the installer invariant that `hex.service` is never removed or uninstalled, including on failed updates and rollback.
+- [x] Document update prerequisites, permissions, rollback behavior, and remote-access security implications.
 
 ## Implementation and release status
 

@@ -28,7 +28,7 @@
     const parts = window.location.hash.replace(/^#\/?/, "").split("/");
     const view = parts[0];
     if (!validViews.has(view)) return { view: "overview", section: "profile" };
-    return { view, section: view === "settings" && parts[1] === "connection" ? "connection" : "profile" };
+    return { view, section: view === "settings" && ["connection", "updates"].includes(parts[1]) ? parts[1] : "profile" };
   };
   const writeRoute = (route, replace = false) => {
     const hash = route.view === "settings" ? "#/settings/" + (route.section || activeSettingsSection) : "#/" + route.view;
@@ -44,10 +44,13 @@
       button.classList.toggle("active", active);
       if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
-    if (activeSettingsSection !== "connection") {
+    if (activeSettingsSection === "connection") {
+      refreshIngestTokenStatus();
+    } else {
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
-    } else refreshIngestTokenStatus();
+      if (activeSettingsSection === "updates") loadUpdateStatus();
+    }
     if (options.syncUrl !== false) writeRoute({ view: "settings", section: activeSettingsSection }, options.replace === true);
   };
   const setAppView = (view, options = {}) => {
@@ -308,10 +311,142 @@
       if (!response.ok) return;
       const info = parseBuildInfo(await response.text());
       if (info && byId("app-version")) byId("app-version").textContent = info.version;
+      if (info && byId("update-installed-version")) byId("update-installed-version").textContent = info.version;
     } catch (_error) {
       // Build metadata is informational.
     }
   };
+
+  let updatePollTimer = null;
+  let updateCheckResult = null;
+  let updateRequestQueued = false;
+  let updateInProgress = false;
+  let waitingForUpdateStart = false;
+  const updateInProgressStates = new Set(["checking", "downloading", "verifying", "installing"]);
+
+  const renderUpdateStatus = (status) => {
+    const message = byId("update-status-message");
+    message.hidden = status.state === "idle";
+    message.classList.toggle("error", status.state === "failed");
+    message.textContent = status.message || status.state;
+    const active = updateInProgressStates.has(status.state);
+    updateInProgress = active;
+    byId("update-progress").hidden = !active && !updateRequestQueued;
+    if (active) {
+      waitingForUpdateStart = false;
+      updateRequestQueued = false;
+    } else if (!waitingForUpdateStart && (status.state === "succeeded" || status.state === "failed")) {
+      updateRequestQueued = false;
+    }
+    byId("apply-update").disabled = active || updateRequestQueued;
+    byId("check-updates").disabled = active || updateRequestQueued;
+    if (status.state === "succeeded") {
+      byId("reload-after-update").hidden = false;
+      byId("update-installed-version").textContent = status.version || "Updated";
+      if (updateCheckResult && status.version === updateCheckResult.latest_version) {
+        byId("apply-update").hidden = true;
+        byId("update-message").textContent = "Update installed. Reload HEX to load the matching application version.";
+      }
+    }
+    if (status.state === "failed") {
+      byId("update-message").textContent = "The update did not complete. Check the service journal for details; the installer attempts to restore the previous working binary and service unit.";
+    }
+  };
+
+  const pollUpdateStatus = async (attempt = 0, waitingForStart = false) => {
+    try {
+      const status = await requestJSON("/api/updates/status");
+      const active = updateInProgressStates.has(status.state);
+      if (active) waitingForStart = false;
+      if (active || !waitingForStart || attempt >= 20) renderUpdateStatus(status);
+      if (active || (waitingForStart && attempt < 20)) {
+        updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
+      } else {
+        if (waitingForStart) {
+          waitingForUpdateStart = false;
+          updateRequestQueued = false;
+          byId("update-progress").hidden = true;
+          byId("update-message").textContent = "The update request did not start. Check that the HEX update service is enabled.";
+          byId("apply-update").disabled = false;
+        }
+        updatePollTimer = null;
+      }
+    } catch (error) {
+      if (attempt < 60) updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
+      else {
+        byId("update-status-message").hidden = false;
+        byId("update-status-message").textContent = error.message || "Update status is temporarily unavailable.";
+      }
+    }
+  };
+
+  const loadUpdateStatus = async () => {
+    if (updatePollTimer !== null) window.clearTimeout(updatePollTimer);
+    updatePollTimer = null;
+    await pollUpdateStatus();
+  };
+
+  const checkForUpdates = async () => {
+    const button = byId("check-updates");
+    button.disabled = true;
+    byId("update-message").classList.remove("error");
+    byId("update-message").textContent = "Checking the official HEX release feed…";
+    byId("update-release").hidden = true;
+    byId("apply-update").hidden = true;
+    try {
+      const info = await requestJSON("/api/updates");
+      updateCheckResult = info;
+      byId("update-installed-version").textContent = info.installed_version || "Unknown";
+      byId("update-latest-version").textContent = info.latest_version || "Unknown";
+      byId("update-release-name").textContent = info.name || ("HEX " + info.latest_version);
+      byId("update-release-link").href = info.release_url;
+      byId("update-release-date").textContent = info.published_at ? "Published " + formatDate(info.published_at) : "";
+      byId("update-release-notes").textContent = info.notes || "No release notes were provided.";
+      byId("update-release").hidden = false;
+      if (info.update_available) {
+        byId("update-message").textContent = "A newer stable release is available.";
+        byId("apply-update").hidden = false;
+      } else {
+        byId("update-message").textContent = "HEX is up to date.";
+      }
+      await loadUpdateStatus();
+    } catch (error) {
+      byId("update-message").textContent = error.message || "Could not check for updates.";
+      byId("update-message").classList.add("error");
+    } finally {
+      button.disabled = updateInProgress || updateRequestQueued;
+    }
+  };
+
+  const applyUpdate = async () => {
+    if (!updateCheckResult || !updateCheckResult.update_available) return;
+    if (!window.confirm("Install " + updateCheckResult.latest_version + " now? HEX will restart briefly. The existing installer verifies release checksums and rolls back a failed upgrade.")) return;
+    const button = byId("apply-update");
+    button.disabled = true;
+    byId("update-message").classList.remove("error");
+    byId("update-progress").hidden = false;
+    byId("update-message").textContent = "Queueing the update…";
+    try {
+      const response = await fetch("/api/updates", { method: "POST", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Could not queue update (HTTP " + response.status + ").");
+      updateRequestQueued = true;
+      waitingForUpdateStart = true;
+      byId("update-message").textContent = payload.message || "Update queued.";
+      await pollUpdateStatus(0, true);
+    } catch (error) {
+      byId("update-message").textContent = error.message || "Could not queue update.";
+      byId("update-message").classList.add("error");
+      updateRequestQueued = false;
+      waitingForUpdateStart = false;
+      byId("update-progress").hidden = true;
+      button.disabled = false;
+    }
+  };
+
+  byId("check-updates").addEventListener("click", checkForUpdates);
+  byId("apply-update").addEventListener("click", applyUpdate);
+  byId("reload-after-update").addEventListener("click", () => window.location.reload());
 
   const setMessage = (id, message, isError = false) => {
     const element = byId(id);

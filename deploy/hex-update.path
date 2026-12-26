@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for user-requested HEX updates
+
+[Path]
+PathExists=/run/hex-update/request
+Unit=hex-update.service
+
+[Install]
+WantedBy=multi-user.target
