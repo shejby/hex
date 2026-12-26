@@ -26,6 +26,9 @@ var profilesMigration string
 //go:embed migrations/003_ingest_tokens.sql
 var ingestTokensMigration string
 
+//go:embed migrations/004_onboarding.sql
+var onboardingMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
@@ -87,7 +90,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []struct {
 		version int
 		script  string
-	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}}
+	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}}
 	for _, migration := range migrations {
 		var applied bool
 		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", migration.version).Scan(&applied); err != nil {

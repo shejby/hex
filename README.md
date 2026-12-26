@@ -24,7 +24,7 @@ The goal is to make personal health data portable and useful without handing it 
 
 ## Status
 
-HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It preserves exact source documents privately and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports HealthExport upload, import history, filtered workout browsing, individual workout details, and a weekly running dashboard with goal progress, a two-run streak threshold, and a four-week moving average.
+HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It preserves exact source documents privately and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI uses separate Overview, Workouts, Import, and Settings views. First use is a short profile and HealthExport connection flow; the profile form remains available later in Settings. The dashboard includes goal progress, a two-run streak threshold, and a four-week moving average.
 
 See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), and [HealthExport ingestion](docs/INGESTION.md).
 
@@ -49,6 +49,7 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 - `POST /api/ingest` — HealthExport import using `Authorization: Bearer <token>` (16 MiB maximum).
 - `GET /api/ingest-token` — report whether a profile token is configured, without returning the secret.
 - `POST /api/ingest-token` — rotate the profile's token; the new token is returned once.
+- `POST /api/onboarding/complete` — mark the initial profile and connection flow complete.
 - `DELETE /api/ingest-token` — revoke the profile's active token.
 - `GET /api/imports?limit=50&offset=0` — paginated import history.
 - `GET /api/workouts?limit=50&offset=0&from=<RFC3339>&to=<RFC3339>` — paginated workouts; optional inclusive start-time bounds.
