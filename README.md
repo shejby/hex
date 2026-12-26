@@ -24,7 +24,7 @@ The goal is to make personal health data portable and useful without handing it 
 
 ## Status
 
-HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It preserves exact source documents privately and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports HealthExport upload, import history, filtered workout browsing, individual workout details, and a weekly running dashboard with goal progress, a two-run streak threshold, and a four-week moving average.
+HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It streams uploads up to 512 MiB to private archive storage and indexes workouts incrementally in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports HealthExport upload, import history, filtered workout browsing, individual workout details, and a weekly running dashboard with goal progress, a two-run streak threshold, and a four-week moving average.
 
 See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), and [HealthExport ingestion](docs/INGESTION.md).
 
@@ -45,8 +45,8 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 
 - `GET /healthz` — service health.
 - `GET /metrics` — Prometheus build metadata.
-- `POST /api/imports` — manual HealthExport full-export JSON import (16 MiB maximum; intended for trusted local UI access).
-- `POST /api/ingest` — HealthExport import using `Authorization: Bearer <token>` (16 MiB maximum).
+- `POST /api/imports` — manual HealthExport full-export JSON import (512 MiB maximum; intended for trusted local UI access).
+- `POST /api/ingest` — HealthExport import using `Authorization: Bearer <token>` (512 MiB maximum).
 - `GET /api/ingest-token` — report whether a profile token is configured, without returning the secret.
 - `POST /api/ingest-token` — rotate the profile's token; the new token is returned once.
 - `DELETE /api/ingest-token` — revoke the profile's active token.
