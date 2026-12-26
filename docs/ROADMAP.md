@@ -26,11 +26,11 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 2. Read API
 
-- [ ] List imports and their processing results.
-- [ ] List and filter normalized workouts.
-- [ ] Add workout detail and metric-series queries.
-- [ ] Add pagination and bounded date filters.
-- [ ] Ensure API responses never expose filesystem paths or secrets.
+- [x] List imports and their processing results.
+- [x] List and filter normalized workouts.
+- [x] Add workout detail and metric-series queries.
+- [x] Add pagination and bounded date filters.
+- [x] Ensure API responses never expose filesystem paths or secrets.
 
 ## 3. Initial UI
 

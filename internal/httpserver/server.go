@@ -20,6 +20,12 @@ type Importer interface {
 	Import(context.Context, healthimport.Document) (storage.ImportResult, error)
 }
 
+type Reader interface {
+	ListImports(context.Context, int, int) ([]storage.ImportRecord, storage.Page, error)
+	ListWorkouts(context.Context, int, int, string, string) ([]storage.WorkoutSummary, storage.Page, error)
+	GetWorkout(context.Context, int64) (storage.WorkoutDetail, error)
+}
+
 type healthResponse struct {
 	Status  string `json:"status"`
 	Service string `json:"service"`
@@ -29,34 +35,36 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
+type pageResponse[T any] struct {
+	Items []T          `json:"items"`
+	Page  storage.Page `json:"page"`
+}
+
 // New returns the HTTP handler for the HEX API.
 func New(importer Importer) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /metrics", metrics)
 	mux.HandleFunc("POST /api/imports", importDocument(importer))
+
+	reader, _ := importer.(Reader)
+	mux.HandleFunc("GET /api/imports", listImports(reader))
+	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
+	mux.HandleFunc("GET /api/workouts/{id}", getWorkout(reader))
 	return securityHeaders(mux)
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{
-		Status:  "ok",
-		Service: "hex",
-	})
+	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Service: "hex"})
 }
 
-// metrics exposes build metadata in Prometheus text exposition format.
 func metrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	_, _ = fmt.Fprintf(
-		w,
+	_, _ = fmt.Fprintf(w,
 		"# HELP hex_build_info Build information for this HEX binary.\n"+
 			"# TYPE hex_build_info gauge\n"+
 			"hex_build_info{version=%s,commit=%s,build_time=%s} 1\n",
-		strconv.Quote(buildinfo.Version),
-		strconv.Quote(buildinfo.Commit),
-		strconv.Quote(buildinfo.BuildTime),
-	)
+		strconv.Quote(buildinfo.Version), strconv.Quote(buildinfo.Commit), strconv.Quote(buildinfo.BuildTime))
 }
 
 func importDocument(importer Importer) http.HandlerFunc {
@@ -65,13 +73,11 @@ func importDocument(importer Importer) http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "import storage is unavailable")
 			return
 		}
-
 		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || mediaType != "application/json" {
 			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 			return
 		}
-
 		doc, err := healthimport.Decode(r.Body, maxImportBytes)
 		if err != nil {
 			if errors.Is(err, healthimport.ErrTooLarge) {
@@ -81,20 +87,113 @@ func importDocument(importer Importer) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid or unsupported health export")
 			return
 		}
-
 		result, err := importer.Import(r.Context(), doc)
 		if err != nil {
-			// Import errors can contain internal storage details; do not expose them.
 			writeError(w, http.StatusInternalServerError, "could not store health export")
 			return
 		}
-
 		status := http.StatusCreated
 		if result.Duplicate {
 			status = http.StatusOK
 		}
 		writeJSON(w, status, result)
 	}
+}
+
+func listImports(reader Reader) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
+		limit, offset, ok := pagination(w, r)
+		if !ok {
+			return
+		}
+		items, page, err := reader.ListImports(r.Context(), limit, offset)
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, pageResponse[storage.ImportRecord]{Items: items, Page: page})
+	}
+}
+
+func listWorkouts(reader Reader) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
+		limit, offset, ok := pagination(w, r)
+		if !ok {
+			return
+		}
+		from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
+		items, page, err := reader.ListWorkouts(r.Context(), limit, offset, from, to)
+		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				writeError(w, http.StatusRequestTimeout, "request cancelled")
+				return
+			}
+			if errors.Is(err, storage.ErrInvalidFilter) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			writeReadError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, pageResponse[storage.WorkoutSummary]{Items: items, Page: page})
+	}
+}
+
+func getWorkout(reader Reader) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id < 1 {
+			writeError(w, http.StatusBadRequest, "workout id must be a positive integer")
+			return
+		}
+		item, err := reader.GetWorkout(r.Context(), id)
+		if errors.Is(err, storage.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "workout not found")
+			return
+		}
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, item)
+	}
+}
+
+func pagination(w http.ResponseWriter, r *http.Request) (int, int, bool) {
+	limit, offset := 50, 0
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 100 {
+			writeError(w, http.StatusBadRequest, "limit must be between 1 and 100")
+			return 0, 0, false
+		}
+		limit = value
+	}
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 || value > 1000000 {
+			writeError(w, http.StatusBadRequest, "offset must be between 0 and 1000000")
+			return 0, 0, false
+		}
+		offset = value
+	}
+	return limit, offset, true
+}
+
+func writeReadError(w http.ResponseWriter, _ error) {
+	writeError(w, http.StatusInternalServerError, "could not read stored data")
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {
