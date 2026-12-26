@@ -48,12 +48,14 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 	if err := os.MkdirAll(archiveDir, 0700); err != nil {
 		return nil, fmt.Errorf("create archive directory: %w", err)
 	}
+
 	db, err := sql.Open("sqlite", databasePath)
 	if err != nil {
 		return nil, fmt.Errorf("open SQLite database: %w", err)
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
+
 	s := &Store{db: db, archiveDir: archiveDir}
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
@@ -77,12 +79,14 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 }
 
 func (s *Store) migrate(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL
+	)`); err != nil {
 		return fmt.Errorf("create migration table: %w", err)
 	}
 	migrations := []struct {
 		version int
-		script string
+		script  string
 	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}}
 	for _, migration := range migrations {
 		var applied bool
@@ -131,11 +135,13 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 	if err := writePrivateFile(archivePath, doc.Raw); err != nil {
 		return ImportResult{}, fmt.Errorf("preserve source document: %w", err)
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return ImportResult{}, fmt.Errorf("begin import transaction: %w", err)
 	}
 	defer tx.Rollback()
+
 	var existingID int64
 	err = tx.QueryRowContext(ctx, "SELECT id FROM imports WHERE sha256 = ?", digest).Scan(&existingID)
 	if err == nil {
@@ -144,8 +150,10 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 	if !errors.Is(err, sql.ErrNoRows) {
 		return ImportResult{}, fmt.Errorf("check duplicate import: %w", err)
 	}
+
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	result, err := tx.ExecContext(ctx, `INSERT INTO imports(profile_id, sha256, export_date, range_start, range_end, workout_count, imported_at) VALUES(?, ?, ?, ?, ?, ?, ?)`, profileID, digest, doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, len(doc.Workouts), now)
+	result, err := tx.ExecContext(ctx, `INSERT INTO imports(profile_id, sha256, export_date, range_start, range_end, workout_count, imported_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?)`, profileID, digest, doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, len(doc.Workouts), now)
 	if err != nil {
 		return ImportResult{}, fmt.Errorf("record import: %w", err)
 	}
@@ -158,7 +166,12 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("encode workout: %w", err)
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_name, source_workout_id) DO UPDATE SET profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date, end_date=excluded.end_date, payload_json=excluded.payload_json`, profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
+		_, err = tx.ExecContext(ctx, `INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id)
+			VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(source_name, source_workout_id) DO UPDATE SET
+			profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date,
+			end_date=excluded.end_date, payload_json=excluded.payload_json`,
+			profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("store workout: %w", err)
 		}
