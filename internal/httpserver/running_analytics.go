@@ -7,11 +7,11 @@ import (
 )
 
 type runningPeriod struct {
-	Period       string  `json:"period"`
-	Runs         int     `json:"runs"`
-	DistanceKM   float64 `json:"distance_km"`
-	ActiveWeeks  int     `json:"active_weeks"`
-	GoalWeeks    int     `json:"goal_weeks"`
+	Period      string  `json:"period"`
+	Runs        int     `json:"runs"`
+	DistanceKM  float64 `json:"distance_km"`
+	ActiveWeeks int     `json:"active_weeks"`
+	GoalWeeks   int     `json:"goal_weeks"`
 }
 
 type runningAnalyticsResponse struct {
