@@ -11,11 +11,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shejby/hex/internal/buildinfo"
 	"github.com/shejby/hex/internal/httpserver"
 	"github.com/shejby/hex/internal/storage"
 )
 
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "--version" || os.Args[1] == "-version") {
+		println(buildinfo.String())
+		return
+	}
+
 	addr := os.Getenv("HEX_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
