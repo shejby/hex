@@ -304,6 +304,44 @@ func (s *Store) AggregateRunningWeeks(ctx context.Context, ranges []RunningWeekR
 	return result, nil
 }
 
+
+type RunningRoute struct {
+	WorkoutID int64
+	StartDate string
+	RouteJSON []byte
+}
+
+// ListRunningRoutes reads only the route payload for running workouts. It
+// deliberately avoids decoding unrelated heart-rate and metric histories.
+func (s *Store) ListRunningRoutes(ctx context.Context) ([]RunningRoute, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, start_date, json_extract(payload_json, '$.route')
+		FROM workouts
+		WHERE (lower(trim(workout_type)) = 'running'
+			OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning')
+			AND json_type(payload_json, '$.route') = 'array'
+		ORDER BY start_date ASC, id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("list running routes: %w", err)
+	}
+	defer rows.Close()
+	routes := make([]RunningRoute, 0)
+	for rows.Next() {
+		var item RunningRoute
+		var route sql.NullString
+		if err := rows.Scan(&item.WorkoutID, &item.StartDate, &route); err != nil {
+			return nil, fmt.Errorf("scan running route: %w", err)
+		}
+		if route.Valid && route.String != "" && route.String != "[]" {
+			item.RouteJSON = []byte(route.String)
+			routes = append(routes, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate running routes: %w", err)
+	}
+	return routes, nil
+}
+
 func validatePage(limit, offset int) error {
 	if limit < 1 || limit > 100 {
 		return errors.New("limit must be between 1 and 100")
