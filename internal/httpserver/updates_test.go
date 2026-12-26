@@ -92,6 +92,20 @@ func TestUpdateRequestAcceptedOnlyFromSameOrigin(t *testing.T) {
 	}
 }
 
+func TestUpdateRequestRejectsUnknownLengthBody(t *testing.T) {
+	manager := &fakeUpdateManager{}
+	server := newWithUpdateManager(nil, manager)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/updates", strings.NewReader("body"))
+	req.ContentLength = -1
+	req.Host = "hex.local"
+	req.Header.Set("Origin", "http://hex.local")
+	server.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || manager.requested {
+		t.Fatalf("status=%d requested=%t body=%s", rec.Code, manager.requested, rec.Body.String())
+	}
+}
+
 func TestUpdateRequestRejectsBodyAndConcurrentRequest(t *testing.T) {
 	for _, test := range []struct {
 		name string
