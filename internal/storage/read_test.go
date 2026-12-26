@@ -73,3 +73,28 @@ func TestReadImportsAndWorkouts(t *testing.T) {
 		t.Fatalf("invalid date bounds error=%v", err)
 	}
 }
+
+func TestRunningEffortsCacheRebuildsWhenAlgorithmVersionChanges(t *testing.T) {
+	root := privateTempDir(t)
+	store, err := Open(context.Background(), filepath.Join(root, "hex.db"), filepath.Join(root, "imports"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	// A row created before algorithm versioning receives the migration default (1).
+	if _, err := store.db.ExecContext(context.Background(), `INSERT INTO running_efforts_cache(id, payload_json, updated_at) VALUES(1, '[]', 'old')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := store.GetRunningEffortsCache(context.Background()); err != nil || found {
+		t.Fatalf("legacy cache found=%v err=%v, want cache miss", found, err)
+	}
+
+	if err := store.SetRunningEffortsCache(context.Background(), []byte(`[{"label":"Half marathon"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	payload, found, err := store.GetRunningEffortsCache(context.Background())
+	if err != nil || !found || string(payload) != `[{"label":"Half marathon"}]` {
+		t.Fatalf("versioned cache payload=%s found=%v err=%v", payload, found, err)
+	}
+}
