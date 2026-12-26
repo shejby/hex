@@ -54,11 +54,21 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 	if databasePath == "" || archiveDir == "" {
 		return nil, errors.New("database and archive paths are required")
 	}
-	if err := os.MkdirAll(filepath.Dir(databasePath), 0700); err != nil {
+	if !filepath.IsAbs(databasePath) || !filepath.IsAbs(archiveDir) {
+		return nil, errors.New("database and archive paths must be absolute")
+	}
+	databaseDir := filepath.Dir(databasePath)
+	if err := os.MkdirAll(databaseDir, 0700); err != nil {
 		return nil, fmt.Errorf("create database directory: %w", err)
+	}
+	if err := os.Chmod(databaseDir, 0700); err != nil {
+		return nil, fmt.Errorf("secure database directory: %w", err)
 	}
 	if err := os.MkdirAll(archiveDir, 0700); err != nil {
 		return nil, fmt.Errorf("create archive directory: %w", err)
+	}
+	if err := os.Chmod(archiveDir, 0700); err != nil {
+		return nil, fmt.Errorf("secure archive directory: %w", err)
 	}
 
 	db, err := sql.Open("sqlite", databasePath)
