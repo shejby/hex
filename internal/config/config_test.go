@@ -48,6 +48,18 @@ func TestLoadRejectsFilesystemRootDataDirectory(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsWorkingDirectoryAsDataDirectory(t *testing.T) {
+	_, err := LoadFrom(func(key string) string {
+		if key == "HEX_DATA_DIR" {
+			return "."
+		}
+		return ""
+	})
+	if err == nil || !strings.Contains(err.Error(), "dedicated directory") {
+		t.Fatalf("error = %v, want dedicated directory validation", err)
+	}
+}
+
 func TestLoadRequiresEnvironmentLookup(t *testing.T) {
 	if _, err := LoadFrom(nil); err == nil {
 		t.Fatal("expected nil environment lookup to fail")
