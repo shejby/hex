@@ -419,7 +419,68 @@
     });
   }
 
+  const loadRunningSummary = async () => {
+    const message = byId("running-message");
+    const content = byId("running-dashboard-content");
+    try {
+      const summary = await requestJSON("/api/running/summary");
+      const factor = summary.unit === "mi" ? 1 / 1.609344 : 1;
+      const unit = summary.unit || "km";
+      const distance = summary.current_week.distance_km * factor;
+      const goal = summary.weekly_distance_goal_km * factor;
+      byId("running-week-label").textContent = "Week of " + summary.current_week.start_date;
+      byId("running-distance").textContent = formatNumber(distance, 1) + " " + unit;
+      byId("running-distance-goal").textContent = goal > 0
+        ? formatNumber(distance, 1) + " of " + formatNumber(goal, 1) + " " + unit
+        : "No weekly distance goal set";
+      byId("running-distance-progress").style.width = goal > 0 ? Math.min(100, distance / goal * 100) + "%" : "0%";
+      byId("running-runs").textContent = String(summary.current_week.runs);
+      byId("running-runs-goal").textContent = summary.current_week.runs + " of " + summary.weekly_run_goal + " runs";
+      byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
+      byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
+      renderRunningChart(summary.weeks.slice(-12), factor, unit);
+      message.hidden = true;
+      content.hidden = false;
+    } catch (error) {
+      content.hidden = true;
+      message.textContent = error instanceof Error ? error.message : "Could not load running summary.";
+      message.classList.add("error");
+    }
+  };
+
+  const renderRunningChart = (weeks, factor, unit) => {
+    const chart = byId("running-chart");
+    chart.replaceChildren();
+    const maxDistance = Math.max(1,
+      ...weeks.map((week) => week.distance_km * factor),
+      ...weeks.map((week) => (week.average_4_week_km || 0) * factor));
+    for (const week of weeks) {
+      const column = document.createElement("div");
+      column.className = "running-week";
+      const bars = document.createElement("div");
+      bars.className = "running-bars";
+      bars.title = week.start_date + ": " + formatNumber(week.distance_km * factor, 1) + " " + unit;
+      const bar = document.createElement("span");
+      bar.className = "running-bar";
+      bar.style.height = Math.max(1, week.distance_km * factor / maxDistance * 100) + "%";
+      bars.appendChild(bar);
+      if (week.average_4_week_km != null) {
+        const average = document.createElement("span");
+        average.className = "running-average";
+        average.style.bottom = Math.min(100, week.average_4_week_km * factor / maxDistance * 100) + "%";
+        average.title = "4-week average: " + formatNumber(week.average_4_week_km * factor, 1) + " " + unit;
+        bars.appendChild(average);
+      }
+      const label = document.createElement("small");
+      const date = new Date(week.start_date + "T12:00:00");
+      label.textContent = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
+      column.append(bars, label);
+      chart.appendChild(column);
+    }
+  };
+
   refreshVersion();
+  loadRunningSummary();
   loadWorkouts();
   loadImports();
 })();
