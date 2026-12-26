@@ -47,6 +47,7 @@
     byId("settings-nav").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     setAppView("settings");
+    byId("settings-nav").hidden = true;
     byId("profile-panel").hidden = false;
     byId("token-settings-panel").hidden = true;
   };
@@ -55,6 +56,7 @@
     byId("primary-nav").hidden = true;
     byId("settings-nav").hidden = true;
     setAppView("settings");
+    byId("settings-nav").hidden = true;
     byId("profile-panel").hidden = true;
     byId("token-settings-panel").hidden = true;
     byId("onboarding-connect-panel").hidden = false;
