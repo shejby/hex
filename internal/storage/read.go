@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"strings"
 
 	"github.com/shejby/hex/internal/healthimport"
 )
@@ -244,6 +245,63 @@ func (s *Store) SetRunningAnalyticsCache(ctx context.Context, timezone string, p
 		return fmt.Errorf("write running analytics cache: %w", err)
 	}
 	return nil
+}
+
+
+type RunningWeekRange struct {
+	Key string
+	Start string
+	End string
+}
+
+type RunningWeekAggregate struct {
+	Key string
+	Runs int
+	DistanceKM float64
+}
+
+// AggregateRunningWeeks performs the recent running rollup in SQLite. The
+// caller supplies timezone-aware week boundaries so DST and profile timezone
+// rules remain handled by Go's IANA timezone database.
+func (s *Store) AggregateRunningWeeks(ctx context.Context, ranges []RunningWeekRange) ([]RunningWeekAggregate, error) {
+	if len(ranges) == 0 {
+		return []RunningWeekAggregate{}, nil
+	}
+	var query strings.Builder
+	query.WriteString("WITH running AS (SELECT start_date, CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))")
+	units := map[string]string{
+		"m": "/ 1000.0", "meter": "/ 1000.0", "meters": "/ 1000.0", "metre": "/ 1000.0", "metres": "/ 1000.0",
+		"mi": "* 1.609344", "mile": "* 1.609344", "miles": "* 1.609344",
+		"km": "", "kilometer": "", "kilometers": "", "kilometre": "", "kilometres": "",
+	}
+	for unit, conversion := range units {
+		query.WriteString(" WHEN '" + unit + "' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) " + conversion)
+	}
+	query.WriteString(" ELSE 0 END AS distance_km FROM workouts WHERE lower(trim(workout_type)) = 'running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning'), buckets AS (SELECT CASE")
+	args := make([]any, 0, len(ranges)*3+2)
+	for _, item := range ranges {
+		query.WriteString(" WHEN julianday(start_date) >= julianday(?) AND julianday(start_date) < julianday(?) THEN ?")
+		args = append(args, item.Start, item.End, item.Key)
+	}
+	query.WriteString(" ELSE '' END AS week_key, distance_km FROM running WHERE julianday(start_date) >= julianday(?) AND julianday(start_date) < julianday(?)) SELECT week_key, COUNT(*), COALESCE(SUM(distance_km), 0) FROM buckets WHERE week_key <> '' GROUP BY week_key")
+	args = append(args, ranges[0].Start, ranges[len(ranges)-1].End)
+	rows, err := s.db.QueryContext(ctx, query.String(), args...)
+	if err != nil {
+		return nil, fmt.Errorf("aggregate running weeks: %w", err)
+	}
+	defer rows.Close()
+	result := make([]RunningWeekAggregate, 0, len(ranges))
+	for rows.Next() {
+		var item RunningWeekAggregate
+		if err := rows.Scan(&item.Key, &item.Runs, &item.DistanceKM); err != nil {
+			return nil, fmt.Errorf("scan running week aggregate: %w", err)
+		}
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate running week aggregates: %w", err)
+	}
+	return result, nil
 }
 
 func validatePage(limit, offset int) error {
