@@ -317,6 +317,7 @@
   let updatePollTimer = null;
   let updateCheckResult = null;
   let updateRequestQueued = false;
+  let updateInProgress = false;
   const updateInProgressStates = new Set(["checking", "downloading", "verifying", "installing"]);
 
   const renderUpdateStatus = (status) => {
@@ -325,9 +326,11 @@
     message.classList.toggle("error", status.state === "failed");
     message.textContent = status.message || status.state;
     const active = updateInProgressStates.has(status.state);
+    updateInProgress = active;
     if (active || status.state === "succeeded" || status.state === "failed") updateRequestQueued = false;
     byId("apply-update").disabled = active || updateRequestQueued;
     byId("check-updates").disabled = active || updateRequestQueued;
+    if (status.state === "succeeded") byId("apply-update").hidden = true;
     if (status.state === "succeeded") {
       byId("reload-after-update").hidden = false;
       byId("update-message").textContent = "Update installed. Reload HEX to load the matching application version.";
@@ -395,7 +398,7 @@
       byId("update-message").textContent = error.message || "Could not check for updates.";
       byId("update-message").classList.add("error");
     } finally {
-      button.disabled = updateRequestQueued;
+      button.disabled = updateInProgress || updateRequestQueued;
     }
   };
 
