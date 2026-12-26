@@ -103,8 +103,9 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 					continue
 				}
 				if point.HorizontalAccuracy != nil && (*point.HorizontalAccuracy < 0 || *point.HorizontalAccuracy > 50) {
-					evaluateEffortSegment(points, route, best)
-					points = points[:0]
+					// An inaccurate fix is not safe to use, but it must not split an
+					// otherwise continuous route. The next valid point is still checked
+					// against the previous accepted point for time gaps and GPS jumps.
 					continue
 				}
 				if len(points) > 0 {
