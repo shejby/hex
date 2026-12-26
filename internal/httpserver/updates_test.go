@@ -86,6 +86,7 @@ func TestUpdateRequestAcceptedOnlyFromSameOrigin(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/updates", nil)
 	req.Host = "hex.local"
 	req.Header.Set("Origin", "https://hex.local")
+	req.Header.Set("X-Forwarded-Proto", "https")
 	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusAccepted || !manager.requested {
 		t.Fatalf("status=%d requested=%t body=%s", rec.Code, manager.requested, rec.Body.String())
