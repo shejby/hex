@@ -55,6 +55,7 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Could not create ingest token.");
       value.textContent = "Authorization: Bearer " + payload.token;
+      byId(onboarding ? "onboarding-ingest-endpoint" : "ingest-endpoint").textContent = window.location.origin + "/api/ingest";
       output.hidden = false;
       message.textContent = "Copy this header into HealthExport now. HEX stores only its hash, so the secret cannot be shown again.";
       if (!onboarding) await refreshIngestTokenStatus();
@@ -562,7 +563,9 @@
     await refreshIngestTokenStatus();
   });
   byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value").textContent, byId("ingest-token-message")));
+  byId("copy-ingest-endpoint").addEventListener("click", () => copyText(byId("ingest-endpoint").textContent, byId("ingest-token-message")));
   byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value").textContent, byId("onboarding-token-message")));
+  byId("onboarding-copy-endpoint").addEventListener("click", () => copyText(byId("onboarding-ingest-endpoint").textContent, byId("onboarding-token-message")));
   byId("onboarding-create-token").addEventListener("click", () => createIngestToken(true));
   byId("onboarding-finish").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
   byId("onboarding-skip").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
