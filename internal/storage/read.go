@@ -162,7 +162,6 @@ func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error)
 	return detail, nil
 }
 
-
 type RunningRecords struct {
 	TotalRuns              int
 	LongestDistanceKM      *float64
@@ -234,7 +233,6 @@ func (s *Store) RunningRecords(ctx context.Context) (RunningRecords, error) {
 	return result, nil
 }
 
-
 func (s *Store) GetRunningAnalyticsCache(ctx context.Context, timezone string) ([]byte, bool, error) {
 	var payload string
 	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_analytics_cache WHERE id = 1 AND timezone = ?", timezone).Scan(&payload)
@@ -258,7 +256,6 @@ func (s *Store) SetRunningAnalyticsCache(ctx context.Context, timezone string, p
 	}
 	return nil
 }
-
 
 type RunningWeekRange struct {
 	Key   string
@@ -316,7 +313,6 @@ func (s *Store) AggregateRunningWeeks(ctx context.Context, ranges []RunningWeekR
 	return result, nil
 }
 
-
 type RunningRoute struct {
 	WorkoutID int64
 	StartDate string
@@ -353,7 +349,6 @@ func (s *Store) ListRunningRoutes(ctx context.Context) ([]RunningRoute, error) {
 	}
 	return routes, nil
 }
-
 
 func (s *Store) GetRunningEffortsCache(ctx context.Context) ([]byte, bool, error) {
 	var payload string
