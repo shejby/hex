@@ -46,10 +46,13 @@ server {
     root /var/www/hex;
     index index.html;
 
-    client_max_body_size 16m;
+    client_max_body_size 512m;
+    client_body_timeout 10m;
 
     location /api/ {
         proxy_request_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -93,4 +96,6 @@ If the enabled-site link already exists, inspect it rather than replacing it.
   firewall rules. Add those at your own access layer before exposing HEX
   outside the trusted LAN.
 - The UI sends the selected JSON file directly to `POST /api/imports`; the
-  browser does not store a copy in the application.
+  browser does not store a copy in the application. The API accepts up to 512 MiB
+  and streams the original document to disk while indexing workouts incrementally.
+  Keep enough free disk space for the source archive and SQLite database.

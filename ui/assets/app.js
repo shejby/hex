@@ -413,14 +413,14 @@
     result.hidden = true;
     if (!file) {
       fileName.textContent = "Choose a JSON export";
-      fileHint.textContent = "Up to 16 MiB · Full export format";
+      fileHint.textContent = "Up to 512 MiB · Full export format";
       importButton.disabled = true;
       return;
     }
     fileName.textContent = file.name;
     fileHint.textContent = (file.size / (1024 * 1024)).toFixed(2) + " MiB";
-    importButton.disabled = file.size > 16 * 1024 * 1024 || file.size === 0;
-    if (file.size > 16 * 1024 * 1024) showResult("This file exceeds the 16 MiB import limit.", true);
+    importButton.disabled = file.size > 512 * 1024 * 1024 || file.size === 0;
+    if (file.size > 512 * 1024 * 1024) showResult("This file exceeds the 512 MiB import limit.", true);
   });
 
   importForm.addEventListener("submit", async (event) => {

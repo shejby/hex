@@ -53,8 +53,8 @@ func main() {
 		Addr:              addr,
 		Handler:           httpserver.New(store),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		ReadTimeout:       time.Hour,
+		WriteTimeout:      time.Hour,
 		IdleTimeout:       60 * time.Second,
 	}
 

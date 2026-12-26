@@ -1,7 +1,6 @@
 package httpserver
 
 import (
-	"errors"
 	"mime"
 	"net/http"
 	"strings"
@@ -116,24 +115,17 @@ func ingestDocument(tokens IngestTokenStore, importer ProfileImporter) http.Hand
 			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 			return
 		}
+		if streaming, ok := any(importer).(StreamingImporter); ok {
+			result, err := streaming.ImportReader(r.Context(), profileID, r.Body, maxImportBytes)
+			writeImportResponse(w, result, err)
+			return
+		}
 		doc, err := healthimport.Decode(r.Body, maxImportBytes)
 		if err != nil {
-			if errors.Is(err, healthimport.ErrTooLarge) {
-				writeError(w, http.StatusRequestEntityTooLarge, "health export exceeds the 16 MiB request limit")
-				return
-			}
-			writeError(w, http.StatusBadRequest, "invalid or unsupported health export")
+			writeImportError(w, err)
 			return
 		}
 		result, err := importer.ImportForProfile(r.Context(), profileID, doc)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not store health export")
-			return
-		}
-		status := http.StatusCreated
-		if result.Duplicate {
-			status = http.StatusOK
-		}
-		writeJSON(w, status, result)
+		writeImportResponse(w, result, err)
 	}
 }
