@@ -32,6 +32,7 @@ type ingestTokenResponse struct {
 
 func getIngestTokenStatus(tokens IngestTokenStore, profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if tokens == nil { writeError(w, http.StatusServiceUnavailable, "ingest token storage is unavailable"); return }
 		profile, ok := currentProfile(w, r, profiles)
 		if !ok { return }
 		configured, err := tokens.HasIngestToken(r.Context(), profile.ID)
@@ -43,6 +44,7 @@ func getIngestTokenStatus(tokens IngestTokenStore, profiles ProfileStore) http.H
 
 func createIngestToken(tokens IngestTokenStore, profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if tokens == nil { writeError(w, http.StatusServiceUnavailable, "ingest token storage is unavailable"); return }
 		profile, ok := currentProfile(w, r, profiles)
 		if !ok { return }
 		if profile.Name == "" { writeError(w, http.StatusConflict, "complete profile setup before connecting HealthExport"); return }
@@ -55,6 +57,7 @@ func createIngestToken(tokens IngestTokenStore, profiles ProfileStore) http.Hand
 
 func revokeIngestToken(tokens IngestTokenStore, profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if tokens == nil { writeError(w, http.StatusServiceUnavailable, "ingest token storage is unavailable"); return }
 		profile, ok := currentProfile(w, r, profiles)
 		if !ok { return }
 		if err := tokens.RevokeIngestToken(r.Context(), profile.ID); err != nil { writeError(w, http.StatusInternalServerError, "could not revoke ingest token"); return }
