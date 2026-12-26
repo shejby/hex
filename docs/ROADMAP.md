@@ -67,6 +67,27 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [ ] Add export and interoperability options.
 - [ ] Improve dashboards based on actual use.
 
+## 7. Settings, navigation, and application UX
+
+- [ ] Split Settings into clear, independently understandable sections, starting with Profile and HealthExport connection.
+- [ ] Keep profile editing available after onboarding; profile setup must not become a one-time-only screen.
+- [ ] Improve profile save feedback: clear saving, success, and error states; prevent ambiguous or stale confirmation messages.
+- [ ] Improve HealthExport token lifecycle UX: generate/rotate, reveal the newly issued token once, make copy reliable, and clearly explain that the secret cannot be retrieved later.
+- [ ] Improve the ingestion URL and Authorization header presentation and copy actions, including a usable manual-copy fallback when clipboard access is blocked.
+- [ ] Improve overall navigation and routing so the selected view is preserved on reload; reloading the application must not unconditionally redirect to Overview/home.
+- [ ] Ensure browser back/forward navigation and direct links stay in sync with the selected view.
+- [ ] Keep Settings extensible for future preferences and integrations without returning to a single overloaded page.
+
+## 8. In-application updates
+
+- [ ] Design a safe, user-initiated update flow accessible from the UI.
+- [ ] Show the installed version, available version, and release notes before applying an update.
+- [ ] Provide clear update progress, success, and failure states, including recovery guidance.
+- [ ] Reuse the existing verified release/checksum and installer update mechanisms rather than introducing an unaudited updater.
+- [ ] Restrict update execution to a narrowly scoped, privileged operation; never expose arbitrary command execution through the UI or API.
+- [ ] Preserve configuration and application data, and retain the installer invariant that `hex.service` is never removed or uninstalled, including on failed updates and rollback.
+- [ ] Document update prerequisites, permissions, rollback behavior, and remote-access security implications.
+
 ## Release criteria
 
 A feature is not complete until it has tests, documentation, and a privacy review. Public tests and examples must use independently fabricated data and must not reproduce values, timestamps, identifiers, or routes from real exports.
