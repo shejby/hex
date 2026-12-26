@@ -77,7 +77,11 @@ jobs:
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" go build -trimpath -ldflags="${LDFLAGS}" -o dist/hex ./cmd/hex
             cp deploy/hex.service dist/hex.service
-            tar -czf "dist/hex-linux-${arch}.tar.gz" -C dist hex hex.service
+            cp scripts/hex-update dist/hex-update
+            cp deploy/hex-update.service dist/hex-update.service
+            cp deploy/hex-update.path dist/hex-update.path
+            cp deploy/hex-update-tmpfiles.conf dist/hex-update-tmpfiles.conf
+            tar -czf "dist/hex-linux-${arch}.tar.gz" -C dist hex hex.service hex-update hex-update.service hex-update.path hex-update-tmpfiles.conf
             rm dist/hex dist/hex.service
           done
           tar -czf "dist/hex-ui-${VERSION}.tar.gz" -C ui index.html assets/app.css assets/app.js assets/analytics.js
