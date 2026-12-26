@@ -1,6 +1,9 @@
 package httpserver
 
 import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -86,4 +89,58 @@ func TestGPSPointAccuracyAcceptsMissingAndGoodAccuracy(t *testing.T) {
 	if !gpsPointAccuracyAcceptable(gpsRoutePoint{}) {
 		t.Fatal("missing accuracy should remain accepted")
 	}
+}
+
+type staticRunningRouteReader struct {
+	routes []storage.RunningRoute
+}
+
+func (r staticRunningRouteReader) ListRunningRoutes(context.Context) ([]storage.RunningRoute, error) {
+	return r.routes, nil
+}
+
+func (staticRunningRouteReader) ListImports(context.Context, int, int) ([]storage.ImportRecord, storage.Page, error) {
+	return nil, storage.Page{}, nil
+}
+
+func (staticRunningRouteReader) ListWorkouts(context.Context, int, int, string, string) ([]storage.WorkoutSummary, storage.Page, error) {
+	return nil, storage.Page{}, nil
+}
+
+func (staticRunningRouteReader) GetWorkout(context.Context, int64) (storage.WorkoutDetail, error) {
+	return storage.WorkoutDetail{}, nil
+}
+
+func TestRunningEffortsKeepsRouteWithFifteenSecondGPSCadence(t *testing.T) {
+	start := time.Date(2026, time.January, 1, 10, 0, 0, 0, time.UTC)
+	route := make([]gpsRoutePoint, 0, 212)
+	for i := 0; i <= 211; i++ {
+		route = append(route, gpsRoutePoint{
+			Latitude:  50 + float64(i)*0.0009,
+			Longitude: 14,
+			Timestamp: start.Add(time.Duration(i) * 15 * time.Second).Format(time.RFC3339Nano),
+		})
+	}
+	raw, err := json.Marshal(route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := staticRunningRouteReader{routes: []storage.RunningRoute{{
+		WorkoutID: 7, StartDate: start.Format(time.RFC3339), RouteJSON: raw,
+	}}}
+	response := httptest.NewRecorder()
+	runningEfforts(reader)(response, httptest.NewRequest("GET", "/api/running/efforts", nil))
+	if response.Code != 200 {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	var efforts []runningEffortResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &efforts); err != nil {
+		t.Fatal(err)
+	}
+	for _, effort := range efforts {
+		if effort.Label == "Half marathon" {
+			return
+		}
+	}
+	t.Fatalf("expected half-marathon effort from 15-second GPS cadence, got %s", response.Body.String())
 }

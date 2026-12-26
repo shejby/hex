@@ -112,8 +112,14 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 					previous := points[len(points)-1]
 					seconds := at.Sub(previous.at).Seconds()
 					meters := haversineMeters(previous.lat, previous.lon, point.Latitude, point.Longitude)
-					// Break rather than bridge gaps or implausible GPS jumps.
-					if seconds <= 0 || seconds > 10 || meters > 15*seconds {
+					// Ignore out-of-order timestamps and isolated GPS jumps. They are
+					// bad samples, not evidence that the route itself ended.
+					if seconds <= 0 || meters > 15*seconds {
+						continue
+					}
+					// A gap longer than 30 seconds is a real discontinuity; do not
+					// bridge pauses or missing sections of the route.
+					if seconds > 30 {
 						evaluateEffortSegment(points, route, best)
 						points = points[:0]
 					} else {
