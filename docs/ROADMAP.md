@@ -65,7 +65,17 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.
 - [ ] Add export and interoperability options.
-- [ ] Improve dashboards based on actual use.
+- [x] Improve dashboards based on actual use (running overview, annual progress, dedicated Stats view, training history, and all-time records).
+
+### Running analytics and statistics
+
+- [x] Aggregate weekly/monthly/yearly running statistics in SQLite rather than loading every workout into application memory.
+- [x] Cache monthly/yearly analytics and GPS-derived best efforts.
+- [x] Precompute and warm analytics caches on service startup and after successful imports.
+- [x] Calculate GPS-based best efforts from 400 m through marathon distance, with route-quality filtering and distance interpolation.
+- [x] Keep occasional inaccurate GPS samples from fragmenting otherwise valid route segments.
+- [x] Add annual distance progress and configurable milestone intervals.
+- [x] Move all-time records, best efforts, and training history into a dedicated Stats view; keep Overview focused on the current week and weekly distance.
 
 ## 7. Settings, navigation, and application UX
 
@@ -87,6 +97,10 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [ ] Restrict update execution to a narrowly scoped, privileged operation; never expose arbitrary command execution through the UI or API.
 - [ ] Preserve configuration and application data, and retain the installer invariant that `hex.service` is never removed or uninstalled, including on failed updates and rollback.
 - [ ] Document update prerequisites, permissions, rollback behavior, and remote-access security implications.
+
+## Implementation and release status
+
+Roadmap checkboxes indicate functionality merged into `main`, not necessarily included in a published release. Check the [GitHub Releases](https://github.com/shejby/hex/releases) page before assuming a feature is available in an installed version.
 
 ## Release criteria
 
