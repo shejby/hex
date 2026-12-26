@@ -233,3 +233,23 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
  .annual-progress-milestone { margin-top:15px; }
  .running-stats-view .running-stats { grid-template-columns:1fr; }
 }
+
+/* Running chart and stats refinements */
+.annual-progress-track span { background:var(--green); }
+.running-efforts-panel > .panel-heading { padding:22px 24px 12px; }
+.running-efforts-panel > .table-wrap { width:auto; margin:0 24px 20px; }
+.running-efforts-panel .data-table { width:100%; }
+.running-chart { display:grid; grid-template-columns:58px minmax(0,1fr); gap:10px; align-items:stretch; }
+.running-chart-axis { display:flex; flex-direction:column; justify-content:space-between; height:165px; padding:0 0 25px; color:var(--muted); font-size:9px; text-align:right; white-space:nowrap; }
+.running-chart-plot { position:relative; min-width:0; }
+.running-chart-columns { position:relative; z-index:1; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:end; gap:9px; min-height:190px; padding:0; }
+.running-chart-columns .running-week { height:165px; }
+.running-average-line { position:absolute; z-index:2; inset:0 0 25px; width:100%; height:calc(100% - 25px); overflow:visible; pointer-events:none; }
+.running-average-path { fill:none; stroke:#d59b48; stroke-width:2.5; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; }
+@media (max-width:650px) {
+ .running-efforts-panel > .panel-heading { padding:18px 15px 10px; }
+ .running-efforts-panel > .table-wrap { margin:0 12px 15px; }
+ .running-chart { grid-template-columns:46px minmax(0,1fr); gap:6px; }
+ .running-chart-columns { gap:4px; }
+ .running-chart-axis { font-size:8px; }
+}
