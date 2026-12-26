@@ -87,7 +87,7 @@
           body: JSON.stringify({
             name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
             timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
-            weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value)
+            weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value), annual_milestone_km: Number(byId("goal-milestone").value)
           })
         });
         const payload = await response.json().catch(() => ({}));
@@ -114,6 +114,7 @@
       byId("goal-runs").value = currentProfile.weekly_run_goal;
       byId("goal-weekly").value = currentProfile.weekly_distance_goal_km;
       byId("goal-annual").value = currentProfile.annual_distance_goal_km;
+      byId("goal-milestone").value = currentProfile.annual_milestone_km ?? 100;
       byId("profile-title").textContent = currentProfile.name ? "Your profile" : "Make HEX yours";
       if (!currentProfile.onboarding_complete) {
         if (!currentProfile.name) { showOnboardingProfile(); return; }
