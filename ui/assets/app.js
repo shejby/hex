@@ -126,109 +126,6 @@
     row.appendChild(cell);
   };
 
-  const detailJSON = (label, value) => {
-    if (value == null || value === "" || (Array.isArray(value) && value.length === 0)) return;
-    const section = document.createElement("details");
-    section.className = "detail-json";
-    const summary = document.createElement("summary");
-    summary.textContent = label;
-    const pre = document.createElement("pre");
-    pre.textContent = JSON.stringify(value, null, 2);
-    section.append(summary, pre);
-    byId("workout-detail-content").appendChild(section);
-  };
-
-  const detailStat = (label, value) => {
-    const card = document.createElement("div");
-    card.className = "detail-stat";
-    const caption = document.createElement("span");
-    caption.textContent = label;
-    const strong = document.createElement("strong");
-    strong.textContent = value == null || value === "" ? "—" : String(value);
-    card.append(caption, strong);
-    byId("workout-detail-content").appendChild(card);
-  };
-
-  const loadWorkoutDetail = async (id) => {
-    const section = byId("workout-detail-section");
-    const content = byId("workout-detail-content");
-    const message = byId("workout-detail-message");
-    section.hidden = false;
-    content.hidden = true;
-    content.replaceChildren();
-    message.hidden = false;
-    message.classList.remove("error");
-    message.textContent = "Loading workout…";
-    section.scrollIntoView({ behavior: "smooth", block: "start" });
-    try {
-      const detail = await requestJSON("/api/workouts/" + encodeURIComponent(id));
-      const workout = detail.workout || {};
-      const title = workout.display_name || detail.display_name || detail.type || "Workout";
-      byId("workout-detail-title").textContent = title;
-      detailStat("Activity", detail.type || workout.type);
-      detailStat("Started", formatDate(detail.start_date, true));
-      detailStat("Distance", detail.distance == null ? "—" : formatNumber(detail.distance, 2) + (detail.distance_unit ? " " + detail.distance_unit : ""));
-      detailStat("Duration", durationLabel(detail.duration));
-      detailStat("Energy", detail.energy == null ? "—" : formatNumber(detail.energy, 0) + (detail.energy_unit ? " " + detail.energy_unit : ""));
-      detailStat("Source", detail.source_name || (workout.source && workout.source.name) || "—");
-      const metrics = Array.isArray(workout.metrics) ? workout.metrics : [];
-      const metricsSection = document.createElement("section");
-      metricsSection.className = "detail-block";
-      const metricsTitle = document.createElement("h3");
-      metricsTitle.textContent = "Running metrics";
-      metricsSection.appendChild(metricsTitle);
-      if (metrics.length) {
-        const table = document.createElement("table");
-        table.className = "data-table detail-metrics-table";
-        const head = document.createElement("thead");
-        const headRow = document.createElement("tr");
-        for (const label of ["Metric", "Average", "Maximum", "Samples"]) {
-          const cell = document.createElement("th");
-          cell.textContent = label;
-          headRow.appendChild(cell);
-        }
-        head.appendChild(headRow);
-        table.appendChild(head);
-        const body = document.createElement("tbody");
-        for (const metric of metrics) {
-          const row = document.createElement("tr");
-          appendCell(row, metric.display_name || metric.id || "Metric");
-          const average = metric.average == null ? "—" : formatNumber(metric.average, 2) + (metric.unit ? " " + metric.unit : "");
-          const maximum = metric.maximum == null ? "—" : formatNumber(metric.maximum, 2) + (metric.unit ? " " + metric.unit : "");
-          appendCell(row, average, "numeric");
-          appendCell(row, maximum, "numeric");
-          appendCell(row, Array.isArray(metric.samples) ? metric.samples.length : "—", "numeric");
-          body.appendChild(row);
-        }
-        table.appendChild(body);
-        metricsSection.appendChild(table);
-      } else {
-        const empty = document.createElement("p");
-        empty.className = "muted";
-        empty.textContent = "No per-workout metric series were included in this export.";
-        metricsSection.appendChild(empty);
-      }
-      content.appendChild(metricsSection);
-      detailJSON("Heart-rate data", workout.heart_rate);
-      detailJSON("Reported totals", workout.reported_totals);
-      detailJSON("Derived totals", workout.derived_totals);
-      detailJSON("Workout events", workout.events);
-      const route = workout.route;
-      const routePoints = Array.isArray(route) ? route.length : route && Array.isArray(route.points) ? route.points.length : route && Array.isArray(route.locations) ? route.locations.length : null;
-      if (routePoints !== null && routePoints > 0) {
-        const routeNote = document.createElement("p");
-        routeNote.className = "detail-route-note";
-        routeNote.textContent = "GPS route stored · " + routePoints + " points. Coordinates are not displayed in this view.";
-        content.appendChild(routeNote);
-      }
-      detailJSON("Source metadata", workout.source);
-      message.hidden = true;
-      content.hidden = false;
-    } catch (error) {
-      message.textContent = error instanceof Error ? error.message : "Could not load workout details.";
-      message.classList.add("error");
-    }
-  };
   const pageControls = (kind, page) => {
     state[kind].total = page.total;
     const prefix = kind === "workouts" ? "workout" : "imports";
@@ -277,14 +174,6 @@
         appendCell(row, distance, "numeric");
         appendCell(row, durationLabel(workout.duration), "numeric");
         appendCell(row, workout.source_name || "—");
-        const actionCell = document.createElement("td");
-        const detailButton = document.createElement("button");
-        detailButton.type = "button";
-        detailButton.className = "button-quiet detail-button";
-        detailButton.textContent = "Details";
-        detailButton.addEventListener("click", () => loadWorkoutDetail(workout.id));
-        actionCell.appendChild(detailButton);
-        row.appendChild(actionCell);
         rows.appendChild(row);
       }
       const page = payload.page || { limit: pageSize, offset: state.workouts.offset, total: 0 };
@@ -378,11 +267,6 @@
       importButton.disabled = false;
       importButton.innerHTML = 'Import export <span aria-hidden="true">→</span>';
     }
-  });
-
-  byId("workout-detail-close").addEventListener("click", () => {
-    byId("workout-detail-section").hidden = true;
-    byId("workout-detail-content").replaceChildren();
   });
 
   byId("workout-filters").addEventListener("submit", (event) => {
