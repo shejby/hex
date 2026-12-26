@@ -126,6 +126,10 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("update import metadata: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM running_analytics_cache"); err != nil {
+		removeArchiveOnFailure()
+		return ImportResult{}, fmt.Errorf("invalidate running analytics cache: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("commit import: %w", err)
