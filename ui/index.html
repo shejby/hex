@@ -90,7 +90,7 @@
           <div id="workout-message" class="inline-message" role="status" aria-live="polite">Loading workouts…</div>
           <div class="table-wrap" id="workout-table-wrap" hidden>
             <table class="data-table">
-              <thead><tr><th>Activity</th><th>Date</th><th>Distance</th><th>Duration</th><th>Source</th></tr></thead>
+              <thead><tr><th>Activity</th><th>Date</th><th>Distance</th><th>Duration</th><th>Source</th><th>Action</th></tr></thead>
               <tbody id="workout-rows"></tbody>
             </table>
           </div>
@@ -104,6 +104,16 @@
         </div>
       </section>
 
+      <section class="data-section workout-detail-section" id="workout-detail-section" aria-labelledby="workout-detail-title" hidden>
+        <div class="section-heading">
+          <div><p class="eyebrow">WORKOUT</p><h2 id="workout-detail-title">Workout details</h2></div>
+          <button class="button-quiet" id="workout-detail-close" type="button">Close</button>
+        </div>
+        <div class="panel detail-panel">
+          <div id="workout-detail-message" class="inline-message" role="status" aria-live="polite">Loading workout…</div>
+          <div id="workout-detail-content" class="detail-content" hidden></div>
+        </div>
+      </section>
       <section class="data-section" aria-labelledby="imports-title">
         <div class="section-heading">
           <div>
