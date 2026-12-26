@@ -8,6 +8,7 @@
   <title>HEX · Health data, under your control</title>
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/app.js" defer></script>
+  <script src="/assets/analytics.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -118,6 +119,21 @@
             <p class="muted" id="running-record-count"></p>
           </div>
           <div class="panel running-chart-panel"><div class="panel-heading"><div><h3>Weekly distance</h3><p class="muted">Last 12 weeks · rolling average over 4 weeks</p></div></div><div id="running-chart" class="running-chart" role="img" aria-label="Weekly running distance chart"></div><div class="running-legend"><span>Distance</span><span class="average-key">4-week average</span></div></div>
+          <div class="panel running-history-panel">
+            <div class="panel-heading"><div><h3>Training history</h3><p class="muted">Monthly distance and consistency · all recorded years</p></div></div>
+            <div id="running-history-message" class="inline-message">Loading training history…</div>
+            <div id="running-history-content" hidden>
+              <div id="running-month-chart" class="running-month-chart" role="img" aria-label="Monthly running distance for the last 24 months"></div>
+              <div class="running-legend"><span>Monthly distance</span></div>
+              <h4>Yearly totals</h4>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Year</th><th>Distance</th><th>Runs</th><th>Active weeks</th><th>2+ run weeks</th></tr></thead>
+                  <tbody id="running-year-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
