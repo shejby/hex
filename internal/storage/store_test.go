@@ -81,13 +81,11 @@ func TestOpenRejectsMissingPaths(t *testing.T) {
 	}
 }
 
-
 func TestOpenRequiresAbsolutePaths(t *testing.T) {
 	if _, err := Open(context.Background(), "relative/hex.db", "relative/imports"); err == nil {
 		t.Fatal("expected relative storage paths to be rejected")
 	}
 }
-
 
 func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
 	root := t.TempDir()
