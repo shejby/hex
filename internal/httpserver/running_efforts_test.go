@@ -1,10 +1,10 @@
 package httpserver
 
 import (
-	"testing"
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"testing"
 	"time"
 
 	"github.com/shejby/hex/internal/storage"
@@ -104,7 +104,7 @@ func TestRunningEffortsKeepsRouteWithFifteenSecondGPSCadence(t *testing.T) {
 	route := make([]gpsRoutePoint, 0, 212)
 	for i := 0; i <= 211; i++ {
 		route = append(route, gpsRoutePoint{
-			Latitude: 50 + float64(i)*0.0009,
+			Latitude:  50 + float64(i)*0.0009,
 			Longitude: 14,
 			Timestamp: start.Add(time.Duration(i)*15*time.Second).Format(time.RFC3339Nano),
 		})
