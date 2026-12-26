@@ -213,3 +213,23 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .running-month { height:125px; }
   .running-month small { font-size:7px; transform:rotate(-45deg); transform-origin:top center; }
 }
+
+/* Annual running goal */
+.annual-progress { margin-bottom:15px; padding:22px 24px 19px; }
+.annual-progress-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.annual-progress .eyebrow { margin-bottom:7px; }
+.annual-progress h3 { margin:0; color:var(--ink); font-size:clamp(27px,4vw,38px); line-height:1.12; letter-spacing:-.045em; font-weight:750; font-variant-numeric:tabular-nums; }
+.annual-year { padding-top:5px; color:var(--muted); font-size:12px; }
+.annual-progress-track { height:10px; margin-top:19px; overflow:hidden; border-radius:99px; background:#e9ede9; }
+.annual-progress-track span { display:block; width:0; height:100%; border-radius:inherit; background:#2866e8; transition:width .35s ease; }
+.annual-progress-meta { margin:7px 0 0; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.annual-progress-milestone { margin:20px 0 0; color:var(--muted); font-size:13px; font-weight:650; }
+.running-stats-view > .running-records { margin-top:0; }
+.running-stats-view .running-records, .running-stats-view .running-efforts-panel, .running-stats-view .running-history-panel { margin-bottom:15px; }
+.running-stats-view .running-records .running-stats { margin-top:12px; }
+@media (max-width:650px) {
+ .annual-progress { padding:19px 17px; }
+ .annual-progress-track { margin-top:15px; }
+ .annual-progress-milestone { margin-top:15px; }
+ .running-stats-view .running-stats { grid-template-columns:1fr; }
+}
