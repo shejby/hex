@@ -77,7 +77,7 @@ hex_extract_release() {
         ${#helper_paths[@]} != 1 || ${#update_service_paths[@]} != 1 ||
         ${#update_path_paths[@]} != 1 || ${#tmpfiles_paths[@]} != 1 )); then
     rm -rf "$tmp"
-    printf 'Release archive must contain exactly one HEX binary and one systemd unit.\n' >&2
+    printf 'Release archive must contain one HEX binary, its systemd unit, and the complete update agent.\n' >&2
     return 1
   fi
 
@@ -127,7 +127,6 @@ hex_extract_release() {
 }
 
 hex_install_update_agent() {
-  local source="$1"
   install -d -o root -g root -m 0755 /usr/local/libexec
   install -o root -g root -m 0750 "$HEX_EXTRACTED_UPDATE_HELPER" /usr/local/libexec/hex-update
   install -o root -g root -m 0644 "$HEX_EXTRACTED_UPDATE_SERVICE" /etc/systemd/system/hex-update.service
@@ -432,7 +431,7 @@ fi
 hex_install_binary "$HEX_BINARY" "$BIN_DIR/hex"
 log "Installed binary verified: $(sha256sum "$BIN_DIR/hex" | awk '{print $1}')"
 install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
-hex_install_update_agent "$EXTRACT_DIR"
+hex_install_update_agent
 
 systemctl daemon-reload
 systemctl enable --now hex-update.path
