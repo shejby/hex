@@ -79,32 +79,12 @@ To update only the backend, use `sudo hex-update --no-ui`. Updates are explicit 
 
 For a fresh installation without a local checkout, download and verify the installer from the latest release:
 
-```sh
+\`\`\`sh
 curl -fsSLo /tmp/hex-install.sh https://github.com/shejby/hex/releases/latest/download/hex-install.sh
 curl -fsSLo /tmp/hex-checksums.txt https://github.com/shejby/hex/releases/latest/download/checksums.txt
-(cd /tmp && grep -E '^[a-fA-F0-9]{64}[[:space:]]+\\*?hex-install.sh
-```sh
-systemctl status hex
-journalctl -u hex -f
-curl http://127.0.0.1:8080/healthz
-```
-
-Runtime data belongs under `/opt/hex/data`; it is not part of the Git checkout. Back it up separately. The optional `--add-ui` mode installs Nginx and creates a site configuration only when one does not already exist. See [the Nginx deployment guide](docs/deployment/nginx.md).
-
-## Data and privacy
-
-**Never commit personal health exports or data derived from them.** This includes JSON exports, database files, backups, logs, screenshots, workout samples, timestamps, identifiers, and GPS coordinates.
-
-Tests and examples must use independently fabricated synthetic data. Do not create fixtures by editing, anonymizing, truncating, or copying real exports.
-
-Do not expose an unauthenticated instance directly to the public internet.
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
- hex-checksums.txt > hex-installer-checksum.txt && sha256sum --check hex-installer-checksum.txt)
+(cd /tmp && grep -E '^[a-fA-F0-9]{64}[[:space:]]+\*?hex-install.sh$' hex-checksums.txt > hex-installer-checksum.txt && sha256sum --check hex-installer-checksum.txt)
 sudo bash /tmp/hex-install.sh --add-ui
-```
+\`\`\`
 
 Useful commands:
 
