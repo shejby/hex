@@ -65,7 +65,7 @@ func TestUpdateStatusAPI(t *testing.T) {
 func TestUpdateRequestRequiresSameOrigin(t *testing.T) {
 	manager := &fakeUpdateManager{}
 	server := newWithUpdateManager(nil, manager)
-	for _, origin := range []string{"", "https://attacker.example", "javascript://localhost"} {
+	for _, origin := range []string{"", "https://attacker.example", "javascript://localhost", "https://hex.local"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/updates", nil)
 		req.Host = "hex.local"
