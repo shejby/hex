@@ -87,3 +87,29 @@ func TestOpenRequiresAbsolutePaths(t *testing.T) {
 		t.Fatal("expected relative storage paths to be rejected")
 	}
 }
+
+
+func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "shared")
+	if err := os.Mkdir(dataDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	err := func() error {
+		store, err := Open(context.Background(), filepath.Join(dataDir, "hex.db"), filepath.Join(dataDir, "imports"))
+		if err != nil {
+			return err
+		}
+		return store.Close()
+	}()
+	if err == nil {
+		t.Fatal("expected world-accessible storage directory to be rejected")
+	}
+	info, statErr := os.Stat(dataDir)
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	if info.Mode().Perm() != 0755 {
+		t.Fatalf("Open changed shared directory permissions to %o", info.Mode().Perm())
+	}
+}
