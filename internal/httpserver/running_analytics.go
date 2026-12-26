@@ -5,7 +5,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/shejby/hex/internal/storage"
 )
 
 type runningPeriod struct {
@@ -120,5 +119,3 @@ func summarizeRunningBucket(period string, bucket *runningBucket) runningPeriod 
 	return result
 }
 
-// Keep the storage type in this file's dependency surface explicit for tests and future aggregation changes.
-var _ []storage.WorkoutSummary
