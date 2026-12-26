@@ -12,33 +12,33 @@ import (
 )
 
 type gpsDiagnosticsWorkout struct {
-	WorkoutID int64 `json:"workout_id"`
-	Date string `json:"date"`
-	TotalSamples int `json:"total_samples"`
-	ValidSamples int `json:"valid_samples"`
-	AcceptedSamples int `json:"accepted_samples"`
-	RejectedAccuracy int `json:"rejected_accuracy"`
-	RejectedTimestamp int `json:"rejected_timestamp"`
-	RejectedCoordinates int `json:"rejected_coordinates"`
-	RejectedOutOfOrder int `json:"rejected_out_of_order"`
-	RejectedJumps int `json:"rejected_jumps"`
-	GapBreaks int `json:"gap_breaks"`
-	MedianIntervalSeconds float64 `json:"median_interval_seconds"`
-	P90IntervalSeconds float64 `json:"p90_interval_seconds"`
-	P99IntervalSeconds float64 `json:"p99_interval_seconds"`
-	LongestGapSeconds float64 `json:"longest_gap_seconds"`
+	WorkoutID                   int64   `json:"workout_id"`
+	Date                        string  `json:"date"`
+	TotalSamples                int     `json:"total_samples"`
+	ValidSamples                int     `json:"valid_samples"`
+	AcceptedSamples             int     `json:"accepted_samples"`
+	RejectedAccuracy            int     `json:"rejected_accuracy"`
+	RejectedTimestamp           int     `json:"rejected_timestamp"`
+	RejectedCoordinates         int     `json:"rejected_coordinates"`
+	RejectedOutOfOrder          int     `json:"rejected_out_of_order"`
+	RejectedJumps               int     `json:"rejected_jumps"`
+	GapBreaks                   int     `json:"gap_breaks"`
+	MedianIntervalSeconds       float64 `json:"median_interval_seconds"`
+	P90IntervalSeconds          float64 `json:"p90_interval_seconds"`
+	P99IntervalSeconds          float64 `json:"p99_interval_seconds"`
+	LongestGapSeconds           float64 `json:"longest_gap_seconds"`
 	ReconstructedDistanceMeters float64 `json:"reconstructed_distance_meters"`
-	LongestContinuousMeters float64 `json:"longest_continuous_meters"`
+	LongestContinuousMeters     float64 `json:"longest_continuous_meters"`
 }
 
 type gpsDiagnosticsResponse struct {
-	Workouts []gpsDiagnosticsWorkout `json:"workouts"`
-	TotalWorkouts int `json:"total_workouts"`
-	TotalSamples int `json:"total_samples"`
-	MedianIntervalSeconds float64 `json:"median_interval_seconds"`
-	P90IntervalSeconds float64 `json:"p90_interval_seconds"`
-	P99IntervalSeconds float64 `json:"p99_interval_seconds"`
-	LongestGapSeconds float64 `json:"longest_gap_seconds"`
+	Workouts              []gpsDiagnosticsWorkout `json:"workouts"`
+	TotalWorkouts         int                     `json:"total_workouts"`
+	TotalSamples          int                     `json:"total_samples"`
+	MedianIntervalSeconds float64                 `json:"median_interval_seconds"`
+	P90IntervalSeconds    float64                 `json:"p90_interval_seconds"`
+	P99IntervalSeconds    float64                 `json:"p99_interval_seconds"`
+	LongestGapSeconds     float64                 `json:"longest_gap_seconds"`
 }
 
 func runningDiagnostics(reader Reader) http.HandlerFunc {
@@ -126,7 +126,9 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 				previousAccepted = &current
 				d.AcceptedSamples++
 			}
-			if segmentDistance > d.LongestContinuousMeters { d.LongestContinuousMeters = segmentDistance }
+			if segmentDistance > d.LongestContinuousMeters {
+				d.LongestContinuousMeters = segmentDistance
+			}
 			d.MedianIntervalSeconds = percentile(intervals, 0.50)
 			d.P90IntervalSeconds = percentile(intervals, 0.90)
 			d.P99IntervalSeconds = percentile(intervals, 0.99)
@@ -139,8 +141,7 @@ func runningDiagnostics(reader Reader) http.HandlerFunc {
 		response.P99IntervalSeconds = percentile(allIntervals, 0.99)
 		for _, d := range response.Workouts {
 			if d.LongestGapSeconds > response.LongestGapSeconds {
-				dummy := d.LongestGapSeconds
-				response.LongestGapSeconds = dummy
+				response.LongestGapSeconds = d.LongestGapSeconds
 			}
 		}
 		writeJSON(w, http.StatusOK, response)
@@ -160,5 +161,5 @@ func percentile(values []float64, p float64) float64 {
 	if index >= len(sorted) {
 		index = len(sorted) - 1
 	}
-	return math.Round(sorted[index]*100)/100
+	return math.Round(sorted[index]*100) / 100
 }
