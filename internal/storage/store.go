@@ -20,6 +20,9 @@ import (
 //go:embed migrations/001_initial.sql
 var initialMigration string
 
+//go:embed migrations/002_profiles.sql
+var profilesMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
