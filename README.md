@@ -2,6 +2,12 @@
 
 **Health data, under your control.**
 
+**Install / update (latest release):**
+
+```sh
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash
+```
+
 HEX is a self-hosted application for importing, storing, processing, and exploring personal health data.
 
 The goal is to make personal health data portable and useful without handing it to another hosted platform. HEX is designed for a single owner and a small, understandable deployment.
@@ -69,7 +75,21 @@ sudo bash ./install.sh
 sudo bash ./install.sh --add-ui
 ```
 
-The installer preserves `/opt/hex/config/hex.env` and application data. Pin a release with `sudo HEX_VERSION=v0.2.0 bash install.sh`. Useful commands:
+The installer preserves `/opt/hex/config/hex.env` and application data. The same self-contained script handles fresh installs and upgrades. To install or update HEX to the latest release (including the UI if it is already installed):
+
+```sh
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash
+```
+
+For a fresh installation with the UI, add `--add-ui`:
+
+```sh
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash -s -- --add-ui
+```
+
+Use `--no-ui` to skip updating an existing UI. To pin a release when running from a local checkout, use `sudo HEX_VERSION=v0.3.4 bash install.sh`.
+
+Useful commands:
 
 ```sh
 systemctl status hex

@@ -3,6 +3,23 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
+
+bash -n "$ROOT/install.sh" || {
+  printf 'FAIL: installer has invalid Bash syntax\\n' >&2
+  exit 1
+}
+grep -Fq 'install.sh' "$ROOT/.github/workflows/release.yml" || {
+  printf 'FAIL: release workflow must publish the standalone installer\\n' >&2
+  exit 1
+}
+grep -Fq 'hex-install.sh' "$ROOT/.github/workflows/release.yml" || {
+  printf 'FAIL: release workflow must publish the versioned installer asset\\n' >&2
+  exit 1
+}
+grep -Fq 'if [[ -f "$UI_DIR/index.html" && "$SKIP_UI" -eq 0 ]]; then' "$ROOT/install.sh" || {
+  printf 'FAIL: installer must update an already-installed UI by default\\n' >&2
+  exit 1
+}
 trap 'rm -rf "$TMP"' EXIT
 
 # Load the actual helper functions from the single-file installer without

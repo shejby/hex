@@ -8,6 +8,7 @@ DATA_DIR="$APP_DIR/data"
 LOG_DIR="$APP_DIR/logs"
 UI_DIR="/var/www/hex"
 ADD_UI=0
+SKIP_UI=0
 SERVICE_FILE="/etc/systemd/system/hex.service"
 REPO="shejby/hex"
 RELEASE_BASE="https://github.com/$REPO/releases/download"
@@ -24,9 +25,11 @@ IS_UPGRADE=0
 for arg in "$@"; do
   case "$arg" in
     --add-ui) ADD_UI=1 ;;
+    --no-ui) SKIP_UI=1 ;;
     -h|--help)
-      printf "Usage: sudo bash install.sh [--add-ui]\n"
-      printf "  --add-ui  Also install the version-matched UI and configure Nginx.\n"
+      printf "Usage: sudo bash install.sh [--add-ui] [--no-ui]\n"
+      printf "  --add-ui  Install the UI on a fresh install.\n"
+      printf "  --no-ui    Skip UI installation/update.\n"
       exit 0
       ;;
     *) printf "[hex-install] ERROR: Unknown argument: %s\n" "$arg" >&2; exit 2 ;;
@@ -384,6 +387,10 @@ if ! hex_wait_for_health http://127.0.0.1:8080/healthz 20; then
 fi
 
 log "HEX $RELEASE_VERSION installed successfully."
+
+if [[ -f "$UI_DIR/index.html" && "$SKIP_UI" -eq 0 ]]; then
+  ADD_UI=1
+fi
 
 if (( ADD_UI )); then
   UI_ASSET="hex-ui-$RELEASE_VERSION.tar.gz"
