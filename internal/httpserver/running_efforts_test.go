@@ -99,6 +99,18 @@ func (r staticRunningRouteReader) ListRunningRoutes(context.Context) ([]storage.
 	return r.routes, nil
 }
 
+func (staticRunningRouteReader) ListImports(context.Context, int, int) ([]storage.ImportRecord, storage.Page, error) {
+	return nil, storage.Page{}, nil
+}
+
+func (staticRunningRouteReader) ListWorkouts(context.Context, int, int, string, string) ([]storage.WorkoutSummary, storage.Page, error) {
+	return nil, storage.Page{}, nil
+}
+
+func (staticRunningRouteReader) GetWorkout(context.Context, int64) (storage.WorkoutDetail, error) {
+	return storage.WorkoutDetail{}, nil
+}
+
 func TestRunningEffortsKeepsRouteWithFifteenSecondGPSCadence(t *testing.T) {
 	start := time.Date(2026, time.January, 1, 10, 0, 0, 0, time.UTC)
 	route := make([]gpsRoutePoint, 0, 212)
