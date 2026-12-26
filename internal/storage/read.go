@@ -111,7 +111,6 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 		json_extract(payload_json, '$.duration'),
 		json_extract(payload_json, '$.energy'),
 		COALESCE(json_extract(payload_json, '$.energy_unit'), ''),
-		COALESCE(json_extract(payload_json, '$.source.name'), '')
 		FROM workouts`+where+` ORDER BY julianday(start_date) DESC, id DESC LIMIT ? OFFSET ?`, from, from, to, to, limit, offset)
 	if err != nil {
 		return nil, Page{}, fmt.Errorf("list workouts: %w", err)
@@ -123,7 +122,7 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 		var item WorkoutSummary
 		var distance, duration, energy sql.NullFloat64
 		if err := rows.Scan(&item.ID, &item.SourceName, &item.SourceID, &item.Type, &item.StartDate, &item.EndDate,
-			&item.DisplayName, &distance, &item.DistanceUnit, &duration, &energy, &item.EnergyUnit, &item.SourceName); err != nil {
+			&item.DisplayName, &distance, &item.DistanceUnit, &duration, &energy, &item.EnergyUnit); err != nil {
 			return nil, Page{}, fmt.Errorf("scan workout: %w", err)
 		}
 		if distance.Valid {
