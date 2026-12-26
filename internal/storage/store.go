@@ -32,6 +32,9 @@ var onboardingMigration string
 //go:embed migrations/005_workout_date_index.sql
 var workoutDateIndexMigration string
 
+//go:embed migrations/006_running_analytics_cache.sql
+var runningAnalyticsCacheMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
@@ -93,7 +96,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []struct {
 		version int
 		script  string
-	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}}
+	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}, {6, runningAnalyticsCacheMigration}}
 	for _, migration := range migrations {
 		var applied bool
 		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", migration.version).Scan(&applied); err != nil {
@@ -181,6 +184,9 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("store workout: %w", err)
 		}
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM running_analytics_cache"); err != nil {
+		return ImportResult{}, fmt.Errorf("invalidate running analytics cache: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return ImportResult{}, fmt.Errorf("commit import: %w", err)
