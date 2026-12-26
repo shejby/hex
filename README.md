@@ -24,7 +24,7 @@ The goal is to make personal health data portable and useful without handing it 
 
 ## Status
 
-HEX accepts HealthExport full-export JSON through `POST /api/imports`, preserves exact source documents privately, and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports profile and running-goal settings, HealthExport upload, import history, filtered workout browsing, and individual workout details. Weekly and time-series running summaries are the next UI milestone.
+HEX accepts HealthExport full-export JSON through `POST /api/imports`, preserves exact source documents privately, and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports profile and running-goal settings, HealthExport upload, import history, filtered workout browsing, individual workout details, and a weekly running dashboard with goal progress, a two-run streak threshold, and a four-week moving average.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
@@ -48,7 +48,7 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 - `POST /api/imports` — import a HealthExport full-export JSON document (16 MiB maximum).
 - `GET /api/imports?limit=50&offset=0` — paginated import history.
 - `GET /api/workouts?limit=50&offset=0&from=<RFC3339>&to=<RFC3339>` — paginated workouts; optional inclusive start-time bounds.
-- `GET /api/workouts/{id}` — workout detail including source metric series and route.
+- `GET /api/workouts/{id}` — workout detail including source metric series and route.\n- `GET /api/running/summary` — timezone-aware weekly running totals, goals, streak, and rolling average.
 
 List responses contain `items` and `page` (`limit`, `offset`, `total`). Page size defaults to 50 and is capped at 100. Read APIs never return source archive paths or internal storage errors.
 

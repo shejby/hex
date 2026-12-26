@@ -145,3 +145,33 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .detail-stat { padding: 11px; }
   .detail-stat strong { font-size: 12px; }
 }
+
+/* Weekly running dashboard */
+.running-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.running-stat { min-height:150px; padding:19px 21px; }
+.running-stat h3 { margin:0 0 8px; font-size:13px; }
+.running-stat .card-value { margin-bottom:12px; font-size:27px; }
+.goal-track { height:7px; overflow:hidden; border-radius:8px; background:#e8eee9; }
+.goal-track span { display:block; width:0; height:100%; border-radius:inherit; background:var(--green); transition:width .25s ease; }
+.running-stat .muted { margin:8px 0 0; font-size:10px; }
+.running-chart-panel { margin-top:15px; padding:23px 24px 18px; }
+.running-chart-panel h3 { margin:0; font-size:16px; }
+.running-chart-panel .muted { margin:5px 0 0; font-size:11px; }
+.running-chart { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:end; gap:9px; min-height:190px; padding:22px 0 0; }
+.running-week { display:grid; grid-template-rows:1fr auto; gap:9px; min-width:0; height:165px; text-align:center; }
+.running-bars { position:relative; display:flex; align-items:end; justify-content:center; height:100%; border-bottom:1px solid var(--line); }
+.running-bar { width:min(22px,70%); min-height:2px; border-radius:5px 5px 0 0; background:#7da58c; }
+.running-average { position:absolute; right:0; left:0; border-top:2px solid #d59b48; pointer-events:none; }
+.running-week small { color:var(--muted); font-size:9px; white-space:nowrap; }
+.running-legend { display:flex; gap:17px; margin-top:12px; color:var(--muted); font-size:10px; }
+.running-legend span::before { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:2px; background:#7da58c; content:""; }
+.running-legend .average-key::before { height:2px; vertical-align:middle; border-radius:0; background:#d59b48; }
+@media (max-width:650px) {
+ .running-stats { grid-template-columns:1fr 1fr; gap:9px; }
+ .running-stat { padding:15px; }
+ .running-stat:last-child { grid-column:1 / -1; min-height:auto; }
+ .running-chart-panel { padding:18px 13px; }
+ .running-chart { gap:4px; }
+ .running-week { height:145px; }
+ .running-week small { font-size:8px; }
+}

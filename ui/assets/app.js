@@ -50,6 +50,7 @@
         if (!response.ok) throw new Error(payload.error || "Could not save profile.");
         byId("profile-message").textContent = "Profile and running goals saved.";
         byId("profile-title").textContent = "Your profile";
+        await loadRunningSummary();
       } catch (error) {
         byId("profile-message").textContent = error.message;
       } finally {
@@ -371,7 +372,7 @@
       showResult(message + " Import ID: " + payload.id + ".");
       state.imports.offset = 0;
       state.workouts.offset = 0;
-      await Promise.all([loadImports(), loadWorkouts()]);
+      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
