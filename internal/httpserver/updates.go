@@ -89,5 +89,15 @@ func sameOriginRequest(r *http.Request) bool {
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return false
 	}
-	return strings.EqualFold(parsed.Host, r.Host)
+	expectedScheme := "http"
+	if r.TLS != nil {
+		expectedScheme = "https"
+	}
+	if forwardedProto := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); forwardedProto != "" {
+		if forwardedProto != "http" && forwardedProto != "https" {
+			return false
+		}
+		expectedScheme = forwardedProto
+	}
+	return strings.EqualFold(parsed.Host, r.Host) && strings.EqualFold(parsed.Scheme, expectedScheme)
 }
