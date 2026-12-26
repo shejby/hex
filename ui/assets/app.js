@@ -16,7 +16,7 @@
   const profileForm = byId("profile-form");
   let currentProfile = null;
   const setAppView = (view) => {
-    document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view; });
+    document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view || (section.id === "workout-detail-section" && section.dataset.open !== "true"); });
     document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));
   };
   const showOnboardingProfile = () => {
@@ -226,6 +226,7 @@
     const content = byId("workout-detail-content");
     const message = byId("workout-detail-message");
     section.hidden = false;
+    section.dataset.open = "true";
     content.hidden = true;
     content.replaceChildren();
     message.hidden = false;
@@ -454,6 +455,7 @@
 
   byId("workout-detail-close").addEventListener("click", () => {
     byId("workout-detail-section").hidden = true;
+    byId("workout-detail-section").dataset.open = "false";
     byId("workout-detail-content").replaceChildren();
   });
 
