@@ -48,7 +48,8 @@ Run the server with `go run ./cmd/hex`. By default it listens on `127.0.0.1:8080
 - `POST /api/imports` — import a HealthExport full-export JSON document (16 MiB maximum).
 - `GET /api/imports?limit=50&offset=0` — paginated import history.
 - `GET /api/workouts?limit=50&offset=0&from=<RFC3339>&to=<RFC3339>` — paginated workouts; optional inclusive start-time bounds.
-- `GET /api/workouts/{id}` — workout detail including source metric series and route.\n- `GET /api/running/summary` — timezone-aware weekly running totals, goals, streak, and rolling average.
+- `GET /api/workouts/{id}` — workout detail including source metric series and route.
+- `GET /api/running/summary` — timezone-aware weekly running totals, goals, streak, and rolling average.
 
 List responses contain `items` and `page` (`limit`, `offset`, `total`). Page size defaults to 50 and is capped at 100. Read APIs never return source archive paths or internal storage errors.
 
