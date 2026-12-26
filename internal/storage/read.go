@@ -161,6 +161,66 @@ func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error)
 	return detail, nil
 }
 
+
+type RunningRecords struct {
+	TotalRuns int
+	LongestDistanceKM *float64
+	LongestDistanceDate string
+	FastestPaceSecondsKM *float64
+	FastestPaceDate string
+	LongestDurationSeconds *float64
+	LongestDurationDate string
+}
+
+// RunningRecords aggregates all-time running records in SQLite without paging
+// every workout into the application.
+func (s *Store) RunningRecords(ctx context.Context) (RunningRecords, error) {
+	const query = `WITH running AS (
+		SELECT start_date,
+			CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))
+				WHEN 'm' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'meter' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'meters' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'metre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'metres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'mi' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'mile' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'miles' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'km' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometer' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometers' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				ELSE 0 END AS distance_km,
+			CAST(json_extract(payload_json, '$.duration') AS REAL) AS duration
+		FROM workouts
+		WHERE lower(trim(workout_type)) = 'running'
+			OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning'
+	)
+	SELECT
+		(SELECT COUNT(*) FROM running),
+		(SELECT distance_km FROM running WHERE distance_km > 0 ORDER BY distance_km DESC, start_date ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE distance_km > 0 ORDER BY distance_km DESC, start_date ASC LIMIT 1),
+		(SELECT duration / distance_km FROM running WHERE distance_km > 0 AND duration > 0 ORDER BY duration / distance_km ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE distance_km > 0 AND duration > 0 ORDER BY duration / distance_km ASC LIMIT 1),
+		(SELECT duration FROM running WHERE duration > 0 ORDER BY duration DESC, start_date ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE duration > 0 ORDER BY duration DESC, start_date ASC LIMIT 1)`
+	var result RunningRecords
+	var longestDistance, fastestPace, longestDuration sql.NullFloat64
+	var longestDate, fastestDate, durationDate sql.NullString
+	err := s.db.QueryRowContext(ctx, query).Scan(&result.TotalRuns, &longestDistance, &longestDate, &fastestPace, &fastestDate, &longestDuration, &durationDate)
+	if err != nil {
+		return RunningRecords{}, fmt.Errorf("aggregate running records: %w", err)
+	}
+	if longestDistance.Valid { result.LongestDistanceKM = &longestDistance.Float64 }
+	if longestDate.Valid { result.LongestDistanceDate = longestDate.String }
+	if fastestPace.Valid { result.FastestPaceSecondsKM = &fastestPace.Float64 }
+	if fastestDate.Valid { result.FastestPaceDate = fastestDate.String }
+	if longestDuration.Valid { result.LongestDurationSeconds = &longestDuration.Float64 }
+	if durationDate.Valid { result.LongestDurationDate = durationDate.String }
+	return result, nil
+}
+
 func validatePage(limit, offset int) error {
 	if limit < 1 || limit > 100 {
 		return errors.New("limit must be between 1 and 100")
