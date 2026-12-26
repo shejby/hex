@@ -157,7 +157,7 @@
     showMainApp({ view: "overview", section: "profile" });
     byId("onboarding-token-output").hidden = true;
     byId("onboarding-token-value").textContent = "";
-    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
     profileForm.addEventListener("submit", async (event) => {
@@ -720,7 +720,7 @@
       showResult(message + " Import ID: " + payload.id + ".");
       state.imports.offset = 0;
       state.workouts.offset = 0;
-      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts()]);
+      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
@@ -864,6 +864,43 @@
     } catch (_error) {
       wrap.hidden = true;
       message.textContent = "Best efforts are temporarily unavailable.";
+    }
+  };
+
+  const loadRunningDiagnostics = async () => {
+    const message = byId("running-diagnostics-message");
+    const summary = byId("running-diagnostics-summary");
+    const wrap = byId("running-diagnostics-wrap");
+    const rows = byId("running-diagnostics-rows");
+    try {
+      const data = await requestJSON("/api/running/diagnostics");
+      byId("gps-total-samples").textContent = formatNumber(data.total_samples, 0);
+      byId("gps-workout-count").textContent = data.total_workouts + " routes";
+      byId("gps-median-interval").textContent = data.median_interval_seconds + " s";
+      byId("gps-p90-interval").textContent = "P90 " + data.p90_interval_seconds + " s";
+      byId("gps-longest-gap").textContent = durationLabel(data.longest_gap_seconds);
+      byId("gps-p99-interval").textContent = "P99 interval " + data.p99_interval_seconds + " s";
+      rows.replaceChildren();
+      for (const workout of data.workouts || []) {
+        const row = document.createElement("tr");
+        appendCell(row, formatDate(workout.date));
+        appendCell(row, formatNumber(workout.total_samples, 0), "numeric");
+        appendCell(row, workout.median_interval_seconds + " / " + workout.p90_interval_seconds + " s", "numeric");
+        appendCell(row, workout.longest_gap_seconds + " s", "numeric");
+        appendCell(row, workout.rejected_accuracy + " / " + workout.rejected_jumps + " / " + workout.gap_breaks, "numeric");
+        appendCell(row, formatNumber(workout.reconstructed_distance_meters / 1000, 2) + " km", "numeric");
+        appendCell(row, formatNumber(workout.longest_continuous_meters / 1000, 2) + " km", "numeric");
+        rows.appendChild(row);
+      }
+      summary.hidden = false;
+      wrap.hidden = data.workouts.length === 0;
+      message.hidden = data.workouts.length > 0;
+      if (!data.workouts.length) message.textContent = "No timestamped GPS routes found.";
+    } catch (error) {
+      summary.hidden = true;
+      wrap.hidden = true;
+      message.textContent = error instanceof Error ? error.message : "GPS diagnostics are temporarily unavailable.";
+      message.classList.add("error");
     }
   };
 

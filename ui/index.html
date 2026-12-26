@@ -166,6 +166,21 @@
               </table>
             </div>
           </div>
+          <div class="panel running-diagnostics-panel">
+            <div class="panel-heading"><div><h3>GPS route diagnostics</h3><p class="muted">Read-only analysis of route sampling and the current best-effort filters. No route data or thresholds are changed.</p></div></div>
+            <div id="running-diagnostics-message" class="inline-message">Analyzing GPS routes…</div>
+            <div id="running-diagnostics-summary" class="running-stats" hidden>
+              <article class="info-card running-stat"><h3>GPS samples</h3><p class="card-value" id="gps-total-samples">—</p><p class="muted" id="gps-workout-count"></p></article>
+              <article class="info-card running-stat"><h3>Median interval</h3><p class="card-value" id="gps-median-interval">—</p><p class="muted" id="gps-p90-interval"></p></article>
+              <article class="info-card running-stat"><h3>Longest gap</h3><p class="card-value" id="gps-longest-gap">—</p><p class="muted" id="gps-p99-interval"></p></article>
+            </div>
+            <div class="table-wrap" id="running-diagnostics-wrap" hidden>
+              <table class="data-table">
+                <thead><tr><th>Date</th><th>Samples</th><th>Median / P90</th><th>Longest gap</th><th>Rejected (accuracy / jump / gap)</th><th>GPS distance</th><th>Longest segment</th></tr></thead>
+                <tbody id="running-diagnostics-rows"></tbody>
+              </table>
+            </div>
+          </div>
           <div class="panel running-history-panel">
             <div class="panel-heading"><div><h3>Training history</h3><p class="muted">Monthly distance and consistency · all recorded years</p></div></div>
             <div id="running-history-message" class="inline-message">Loading training history…</div>
