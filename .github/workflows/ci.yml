@@ -43,3 +43,9 @@ jobs:
 
       - name: Build
         run: go build ./...
+
+      - name: Verify build metadata injection
+        run: |
+          set -euo pipefail
+          go build -ldflags="-X github.com/shejby/hex/internal/buildinfo.Version=ci-test -X github.com/shejby/hex/internal/buildinfo.Commit=${GITHUB_SHA} -X github.com/shejby/hex/internal/buildinfo.BuildTime=ci" -o "${RUNNER_TEMP}/hex-version" ./cmd/hex
+          "${RUNNER_TEMP}/hex-version" --version | grep -F "HEX ci-test (commit ${GITHUB_SHA}, built ci)"
