@@ -138,6 +138,12 @@ cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "prefixed binary conten
 cmp -s "$TMP/source/hex-update" "$HEX_EXTRACTED_UPDATE_HELPER" || fail "prefixed update helper"
 pass "extract prefixed release archive and update agent"
 
+tar -czf "$TMP/legacy.tar.gz" -C "$TMP/source" hex hex.service
+hex_extract_release "$TMP/legacy.tar.gz" "$TMP/extracted-legacy" || fail "legacy release archive should remain installable"
+cmp -s "$TMP/source/hex" "$HEX_EXTRACTED_BINARY" || fail "legacy archive binary contents"
+[[ -z "$HEX_EXTRACTED_UPDATE_HELPER" ]] || fail "legacy archive must not invent updater assets"
+pass "retain compatibility with legacy release archives"
+
 printf 'not a valid release archive\n' > "$TMP/invalid.tar.gz"
 if hex_extract_release "$TMP/invalid.tar.gz" "$TMP/invalid-out" 2>/dev/null; then
   fail "reject archive without required files"
