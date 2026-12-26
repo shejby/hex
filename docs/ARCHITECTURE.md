@@ -20,7 +20,8 @@ The first integration target is HealthExport JSON. The importer is transport-ind
 | Database | SQLite | Local, transactional, low operational overhead |
 | Frontend | HTML, CSS, vanilla JavaScript | Avoid a build system and unnecessary runtime dependencies |
 | Charts | Chart.js | Use only where charting adds value |
-| SQL migrations | `go:embed` | Keep schema migrations in the backend binary |\n| UI delivery | Version-matched static archive | Keep backend-only installs independent of Nginx |
+| SQL migrations | `go:embed` | Keep schema migrations in the backend binary |
+| UI delivery | Version-matched static archive | Keep backend-only installs independent of Nginx |
 | Reverse proxy | Nginx (deployment choice) | TLS termination and access-control integration |
 
 Avoid microservices and background infrastructure until a concrete requirement justifies them.
@@ -97,7 +98,11 @@ The SQLite database and source archive are created with restrictive permissions.
 
 The data directory is configurable through `HEX_DATA_DIR`. It defaults to `./data`; under the systemd unit's `/opt/hex` working directory this resolves to `/opt/hex/data`.
 
-## Build metadata\n\nRelease builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.\n\n## Read API direction
+## Build metadata
+
+Release builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.
+
+## Read API direction
 
 - `GET /api/imports` — list import history.
 - `GET /api/workouts` — query normalized workouts.
