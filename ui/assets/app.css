@@ -266,6 +266,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
 @media (max-width:650px) {
   .settings-nav { display:grid; grid-template-columns:1fr 1fr; }
   .settings-nav button { padding:0 8px; font-size:11px; }
+  .settings-nav button:nth-child(3) { grid-column:1 / -1; }
 }
 
 
