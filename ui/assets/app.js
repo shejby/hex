@@ -309,6 +309,7 @@
       if (!response.ok) return;
       const info = parseBuildInfo(await response.text());
       if (info && byId("app-version")) byId("app-version").textContent = info.version;
+      if (info && byId("update-installed-version")) byId("update-installed-version").textContent = info.version;
     } catch (_error) {
       // Build metadata is informational.
     }
