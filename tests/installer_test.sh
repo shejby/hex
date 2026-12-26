@@ -103,6 +103,7 @@ hex_write_nginx_config "$TMP/nginx/sites-available/hex" "$TMP/nginx/sites-enable
 [[ -s "$TMP/nginx/sites-available/hex" && -L "$TMP/nginx/sites-enabled/hex" ]] || fail "create Nginx site and enabled symlink"
 grep -Fq 'root /var/www/hex;' "$TMP/nginx/sites-available/hex" || fail "Nginx site static root"
 grep -Fq 'proxy_pass http://127.0.0.1:8080;' "$TMP/nginx/sites-available/hex" || fail "Nginx API proxy"
+grep -Fq 'access_log off;' "$TMP/nginx/sites-available/hex" || fail "privacy-safe Nginx access logging"
 printf '# user-managed Nginx configuration\n' > "$TMP/nginx/sites-available/hex"
 hex_write_nginx_config "$TMP/nginx/sites-available/hex" "$TMP/nginx/sites-enabled/hex"
 grep -Fxq '# user-managed Nginx configuration' "$TMP/nginx/sites-available/hex" || fail "preserve existing Nginx configuration"
