@@ -201,7 +201,7 @@ hex_write_nginx_config() {
   local enabled_link="$2"
   install -d -m 0755 "$(dirname "$config_file")" "$(dirname "$enabled_link")"
 
-  if [[ ! -e "$config_file" ]]; then
+  if [[ ! -e "$config_file" && ! -L "$config_file" ]]; then
     cat > "$config_file" <<'NGINX'
 server {
     listen 80;
