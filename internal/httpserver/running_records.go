@@ -32,13 +32,13 @@ func runningRecords(reader Reader) http.HandlerFunc {
 				return
 			}
 			writeJSON(w, http.StatusOK, runningRecordsResponse{
-				TotalRuns: records.TotalRuns,
-				LongestDistanceKM: records.LongestDistanceKM,
-				LongestDistanceDate: records.LongestDistanceDate,
-				FastestPaceSecondsKM: records.FastestPaceSecondsKM,
-				FastestPaceDate: records.FastestPaceDate,
-				LongestDurationSecond: records.LongestDurationSeconds,
-				LongestDurationDate: records.LongestDurationDate,
+				TotalRuns:               records.TotalRuns,
+				LongestDistanceKM:      records.LongestDistanceKM,
+				LongestDistanceDate:    records.LongestDistanceDate,
+				FastestPaceSecondsKM:   records.FastestPaceSecondsKM,
+				FastestPaceDate:        records.FastestPaceDate,
+				LongestDurationSecond:  records.LongestDurationSeconds,
+				LongestDurationDate:    records.LongestDurationDate,
 			})
 			return
 		}
