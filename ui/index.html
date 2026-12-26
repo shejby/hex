@@ -54,14 +54,14 @@
         <p class="muted">Use a Bearer token in HealthExport to send exports directly to this profile. The token is shown only when created or rotated.</p>
         <p id="ingest-token-status" class="privacy-note" role="status">Checking connection…</p>
         <div class="token-actions"><button type="button" id="create-ingest-token">Generate / rotate token</button><button type="button" id="revoke-ingest-token" class="button-quiet">Revoke token</button></div>
-        <div id="ingest-token-output" class="token-output" hidden><code id="ingest-token-value"></code><button type="button" class="button-quiet" id="copy-ingest-token">Copy header</button></div>
+        <div id="ingest-token-output" class="token-output" hidden><label>Ingestion URL</label><code id="ingest-endpoint"></code><button type="button" class="button-quiet" id="copy-ingest-endpoint">Copy URL</button><label>Authorization header</label><code id="ingest-token-value"></code><button type="button" class="button-quiet" id="copy-ingest-token">Copy header</button></div>
         <p id="ingest-token-message" class="privacy-note" role="status"></p>
       </section>
 
       <section class="panel onboarding-connect-panel" id="onboarding-connect-panel" hidden aria-labelledby="onboarding-connect-title">
         <div class="panel-heading"><div><p class="eyebrow">STEP 2 · CONNECT</p><h2 id="onboarding-connect-title">Connect HealthExport</h2></div><span class="step">OPTIONAL</span></div>
         <p class="muted">Create a private Bearer token for this profile. Add the header below to HealthExport upload settings.</p>
-        <div id="onboarding-token-output" class="token-output" hidden><code id="onboarding-token-value"></code><button type="button" class="button-quiet" id="onboarding-copy-token">Copy header</button></div>
+        <div id="onboarding-token-output" class="token-output" hidden><label>Ingestion URL</label><code id="onboarding-ingest-endpoint"></code><button type="button" class="button-quiet" id="onboarding-copy-endpoint">Copy URL</button><label>Authorization header</label><code id="onboarding-token-value"></code><button type="button" class="button-quiet" id="onboarding-copy-token">Copy header</button></div>
         <p id="onboarding-token-message" class="privacy-note" role="status">Generating a secure token…</p>
         <div class="profile-actions"><button type="button" id="onboarding-create-token" class="button-quiet">Generate / rotate token</button><button type="button" id="onboarding-finish">Continue to HEX →</button></div>
         <p><button type="button" id="onboarding-skip" class="text-button">I'll connect HealthExport later</button></p>
