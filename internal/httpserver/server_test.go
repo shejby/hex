@@ -32,7 +32,7 @@ const syntheticExport = `{
 
 type fakeProfileStore struct {
 	profile storage.Profile
-	err error
+	err     error
 }
 
 func (f *fakeProfileStore) GetProfile(context.Context) (storage.Profile, error) {
