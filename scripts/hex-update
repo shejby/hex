@@ -18,8 +18,6 @@ exec 9>/run/hex-update.lock
 if ! flock -n 9; then
   exit 0
 fi
-rm -f -- "$REQUEST_FILE"
-
 write_status() {
   local state="$1"
   local version="${2:-}"
@@ -45,6 +43,7 @@ cleanup() { rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 
 write_status "checking" "" "Checking the latest official HEX release."
+rm -f -- "$REQUEST_FILE"
 RELEASE_JSON="$TMP_DIR/release.json"
 if ! curl --fail --silent --show-error --location "$RELEASE_API" -o "$RELEASE_JSON"; then
   fail_update "Could not retrieve the latest release metadata."
