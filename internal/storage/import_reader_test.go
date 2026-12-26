@@ -12,7 +12,7 @@ import (
 )
 
 func TestImportReaderStreamsArchiveAndDeduplicates(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(context.Background(), filepath.Join(root, "data", "hex.db"), filepath.Join(root, "data", "imports"))
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestImportReaderStreamsArchiveAndDeduplicates(t *testing.T) {
 }
 
 func TestImportReaderEnforcesSizeLimitBeforeParsing(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(context.Background(), filepath.Join(root, "hex.db"), filepath.Join(root, "imports"))
 	if err != nil {
 		t.Fatal(err)

@@ -268,6 +268,9 @@ server {
     listen 80;
     server_name hex.local;
 
+    # HEX logs safe route metadata itself; do not log request URLs or client IPs here.
+    access_log off;
+
     root /var/www/hex;
     index index.html;
 

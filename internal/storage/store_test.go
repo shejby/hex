@@ -10,7 +10,7 @@ import (
 )
 
 func TestImportPreservesSourceAndDeduplicates(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(context.Background(), filepath.Join(root, "data", "hex.db"), filepath.Join(root, "data", "imports"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +48,16 @@ func TestImportPreservesSourceAndDeduplicates(t *testing.T) {
 		t.Fatalf("expected duplicate result: %+v", second)
 	}
 
+	for _, directory := range []string{filepath.Join(root, "data"), filepath.Join(root, "data", "imports")} {
+		info, err := os.Stat(directory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0700 {
+			t.Fatalf("directory %s permissions = %o, want 700", directory, info.Mode().Perm())
+		}
+	}
+
 	archive := filepath.Join(root, "data", "imports", first.SHA256[:2], first.SHA256+".json")
 	got, err := os.ReadFile(archive)
 	if err != nil {
@@ -69,4 +79,47 @@ func TestOpenRejectsMissingPaths(t *testing.T) {
 	if _, err := Open(context.Background(), "", ""); err == nil {
 		t.Fatal("expected missing paths to be rejected")
 	}
+}
+
+func TestOpenRequiresAbsolutePaths(t *testing.T) {
+	if _, err := Open(context.Background(), "relative/hex.db", "relative/imports"); err == nil {
+		t.Fatal("expected relative storage paths to be rejected")
+	}
+}
+
+func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
+	root := privateTempDir(t)
+	dataDir := filepath.Join(root, "shared")
+	if err := os.Mkdir(dataDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dataDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	err := func() error {
+		store, err := Open(context.Background(), filepath.Join(dataDir, "hex.db"), filepath.Join(dataDir, "imports"))
+		if err != nil {
+			return err
+		}
+		return store.Close()
+	}()
+	if err == nil {
+		t.Fatal("expected world-accessible storage directory to be rejected")
+	}
+	info, statErr := os.Stat(dataDir)
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	if info.Mode().Perm() != 0755 {
+		t.Fatalf("Open changed shared directory permissions to %o", info.Mode().Perm())
+	}
+}
+
+func privateTempDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

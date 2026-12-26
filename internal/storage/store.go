@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/shejby/hex/internal/healthimport"
@@ -54,11 +55,21 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 	if databasePath == "" || archiveDir == "" {
 		return nil, errors.New("database and archive paths are required")
 	}
-	if err := os.MkdirAll(filepath.Dir(databasePath), 0700); err != nil {
+	if !filepath.IsAbs(databasePath) || !filepath.IsAbs(archiveDir) {
+		return nil, errors.New("database and archive paths must be absolute")
+	}
+	databaseDir := filepath.Dir(databasePath)
+	if err := os.MkdirAll(databaseDir, 0700); err != nil {
 		return nil, fmt.Errorf("create database directory: %w", err)
+	}
+	if err := ensurePrivateDirectory(databaseDir); err != nil {
+		return nil, fmt.Errorf("database directory is not private: %w", err)
 	}
 	if err := os.MkdirAll(archiveDir, 0700); err != nil {
 		return nil, fmt.Errorf("create archive directory: %w", err)
+	}
+	if err := ensurePrivateDirectory(archiveDir); err != nil {
+		return nil, fmt.Errorf("archive directory is not private: %w", err)
 	}
 
 	db, err := sql.Open("sqlite", databasePath)
@@ -122,6 +133,27 @@ func (s *Store) migrate(ctx context.Context) error {
 		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit schema migration %d: %w", migration.version, err)
+		}
+	}
+	return nil
+}
+
+func ensurePrivateDirectory(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("path is not a directory")
+	}
+	permissions := info.Mode().Perm()
+	if permissions&0007 != 0 {
+		return errors.New("directory permissions must not grant access to other users")
+	}
+	if permissions&0070 != 0 && os.Geteuid() != 0 {
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || int(stat.Gid) != os.Getegid() {
+			return errors.New("group permissions must be limited to the HEX service group")
 		}
 	}
 	return nil

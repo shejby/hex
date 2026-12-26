@@ -10,7 +10,7 @@ import (
 
 func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 	ctx := context.Background()
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(ctx, filepath.Join(root, "hex.db"), filepath.Join(root, "imports"))
 	if err != nil {
 		t.Fatal(err)

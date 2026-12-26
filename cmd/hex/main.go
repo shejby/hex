@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/shejby/hex/internal/buildinfo"
+	"github.com/shejby/hex/internal/config"
 	"github.com/shejby/hex/internal/httpserver"
 	"github.com/shejby/hex/internal/storage"
 )
@@ -23,15 +24,15 @@ func main() {
 		return
 	}
 
-	addr := os.Getenv("HEX_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:8080"
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("invalid HEX configuration: %v", err)
 	}
-
-	dataDir := os.Getenv("HEX_DATA_DIR")
-	if dataDir == "" {
-		dataDir = "./data"
+	if !cfg.Loopback {
+		log.Printf("WARNING: HEX_ADDR=%q is not loopback. HEX has no general API authentication; protect every route with TLS and an access-control layer before exposing it to a network.", cfg.Addr)
 	}
+	addr := cfg.Addr
+	dataDir := cfg.DataDir
 
 	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
 	store, err := storage.Open(

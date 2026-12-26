@@ -9,7 +9,7 @@ import (
 )
 
 func TestIngestTokenRotationAndRevocation(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(context.Background(), filepath.Join(root, "hex.db"), filepath.Join(root, "imports"))
 	if err != nil {
 		t.Fatal(err)

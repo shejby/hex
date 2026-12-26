@@ -10,7 +10,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add health endpoint.
 - [x] Add formatting, test, vet, and build checks in CI.
 - [x] Add a Debian systemd installer for the single-binary service.
-- [ ] Verify CI results and refine operational defaults.
+- [x] Verify CI results and refine operational defaults.
 
 ## 1. Import foundation
 
@@ -53,12 +53,12 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 5. Reliable self-hosting
 
-- [ ] Add configuration validation and safe network defaults.
+- [x] Add configuration validation and safe network defaults.
 - [x] Provide a systemd deployment and installer.
 - [x] Document optional Nginx LAN setup and reverse-proxy configuration.
-- [ ] Document authentication requirements for remote access.
-- [ ] Add database and source-archive backup/restore procedures.
-- [ ] Add operational logging that excludes personal health data.
+- [x] Document authentication requirements for remote access.
+- [x] Add database and source-archive backup/restore procedures.
+- [x] Add operational logging that excludes personal health data.
 
 ## 6. Expand carefully
 
