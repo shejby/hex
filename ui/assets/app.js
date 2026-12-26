@@ -166,6 +166,19 @@
     return hours ? hours + "h " + minutes + "m" : minutes + "m " + secs + "s";
   };
 
+  const paceLabel = (distance, duration, unit, activityType) => {
+    if (!String(activityType || "").toLowerCase().includes("run")) return "—";
+    const distanceValue = Number(distance);
+    const durationValue = Number(duration);
+    if (!Number.isFinite(distanceValue) || distanceValue <= 0 ||
+        !Number.isFinite(durationValue) || durationValue <= 0 ||
+        (unit !== "km" && unit !== "mi")) return "—";
+    const secondsPerUnit = Math.round(durationValue / distanceValue);
+    const minutes = Math.floor(secondsPerUnit / 60);
+    const seconds = secondsPerUnit % 60;
+    return minutes + ":" + String(seconds).padStart(2, "0") + " / " + unit;
+  };
+
   const requestJSON = async (url) => {
     const response = await fetch(url, { cache: "no-store" });
     const payload = await response.json().catch(() => ({}));
@@ -264,6 +277,9 @@
       detailStat("Started", formatDate(detail.start_date, true));
       detailStat("Distance", detail.distance == null ? "—" : formatNumber(detail.distance, 2) + (detail.distance_unit ? " " + detail.distance_unit : ""));
       detailStat("Duration", durationLabel(detail.duration));
+      if (String(detail.type || workout.type || "").toLowerCase().includes("run")) {
+        detailStat("Average pace", paceLabel(detail.distance, detail.duration, detail.distance_unit, detail.type || workout.type));
+      }
       detailStat("Energy", detail.energy == null ? "—" : formatNumber(detail.energy, 0) + (detail.energy_unit ? " " + detail.energy_unit : ""));
       detailStat("Source", detail.source_name || (workout.source && workout.source.name) || "—");
       const metrics = Array.isArray(workout.metrics) ? workout.metrics : [];
@@ -371,6 +387,7 @@
           : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "");
         appendCell(row, distance, "numeric");
         appendCell(row, durationLabel(workout.duration), "numeric");
+        appendCell(row, paceLabel(workout.distance, workout.duration, workout.distance_unit, workout.type || workout.display_name), "numeric");
         appendCell(row, workout.source_name || "—");
         const actionCell = document.createElement("td");
         const detailButton = document.createElement("button");
