@@ -129,10 +129,10 @@ hex_extract_release() {
 hex_install_update_agent() {
   local source="$1"
   install -d -o root -g root -m 0755 /usr/local/libexec
-  install -o root -g root -m 0750 "$source/hex-update" /usr/local/libexec/hex-update
-  install -o root -g root -m 0644 "$source/hex-update.service" /etc/systemd/system/hex-update.service
-  install -o root -g root -m 0644 "$source/hex-update.path" /etc/systemd/system/hex-update.path
-  install -o root -g root -m 0644 "$source/hex-update-tmpfiles.conf" /etc/tmpfiles.d/hex-update.conf
+  install -o root -g root -m 0750 "$HEX_EXTRACTED_UPDATE_HELPER" /usr/local/libexec/hex-update
+  install -o root -g root -m 0644 "$HEX_EXTRACTED_UPDATE_SERVICE" /etc/systemd/system/hex-update.service
+  install -o root -g root -m 0644 "$HEX_EXTRACTED_UPDATE_PATH" /etc/systemd/system/hex-update.path
+  install -o root -g root -m 0644 "$HEX_EXTRACTED_UPDATE_TMPFILES" /etc/tmpfiles.d/hex-update.conf
   systemd-tmpfiles --create /etc/tmpfiles.d/hex-update.conf
 }
 
