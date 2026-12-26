@@ -32,7 +32,7 @@ The goal is to make personal health data portable and useful without handing it 
 
 HEX accepts HealthExport full-export JSON through both manual upload (`POST /api/imports`) and a Bearer-authenticated ingestion endpoint (`POST /api/ingest`). It streams uploads up to 512 MiB to private archive storage, preserves exact source documents, and indexes workouts incrementally in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI uses separate Overview, Workouts, Import, and Settings views. First use is a short profile and HealthExport connection flow; the profile form remains available later in Settings. The dashboard includes goal progress, a two-run streak threshold, and a four-week moving average.
 
-See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Settings UX](docs/SETTINGS_UX.md), and [HealthExport ingestion](docs/INGESTION.md).
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), [Settings UX](docs/SETTINGS_UX.md), [In-application updates](docs/UPDATES.md), and [HealthExport ingestion](docs/INGESTION.md).
 
 ## Development
 
