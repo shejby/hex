@@ -186,10 +186,10 @@ hex_install_ui_files() {
     printf 'Extracted HEX UI is incomplete.\n' >&2
     return 1
   }
-  install -d -o root -g root -m 0755 "$destination" "$destination/assets"
-  install -o root -g root -m 0644 "$source/index.html" "$destination/index.html"
-  install -o root -g root -m 0644 "$source/assets/app.css" "$destination/assets/app.css"
-  install -o root -g root -m 0644 "$source/assets/app.js" "$destination/assets/app.js"
+  install -d -m 0755 "$destination" "$destination/assets"
+  install -m 0644 "$source/index.html" "$destination/index.html"
+  install -m 0644 "$source/assets/app.css" "$destination/assets/app.css"
+  install -m 0644 "$source/assets/app.js" "$destination/assets/app.js"
 }
 
 hex_write_nginx_config() {
