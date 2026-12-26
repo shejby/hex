@@ -455,6 +455,7 @@
     try {
       const progress = byId("import-progress");
       const progressLabel = byId("import-progress-label");
+      byId("import-progress-wrap").hidden = false;
       progress.hidden = false;
       progress.value = 0;
       progressLabel.textContent = "Uploading… 0%";
