@@ -43,6 +43,10 @@ type ProfileImporter interface {
 	ImportForProfile(context.Context, int64, healthimport.Document) (storage.ImportResult, error)
 }
 
+type OnboardingStore interface {
+	CompleteOnboarding(context.Context) error
+}
+
 type healthResponse struct {
 	Status  string `json:"status"`
 	Service string `json:"service"`
@@ -70,6 +74,7 @@ func New(importer Importer) http.Handler {
 	profileImporter, _ := importer.(ProfileImporter)
 	mux.HandleFunc("GET /api/profile", getProfile(profiles))
 	mux.HandleFunc("PUT /api/profile", updateProfile(profiles))
+	mux.HandleFunc("POST /api/onboarding/complete", completeOnboarding(importer))
 	mux.HandleFunc("GET /api/ingest-token", getIngestTokenStatus(tokens, profiles))
 	mux.HandleFunc("POST /api/ingest-token", createIngestToken(tokens, profiles))
 	mux.HandleFunc("DELETE /api/ingest-token", revokeIngestToken(tokens, profiles))
