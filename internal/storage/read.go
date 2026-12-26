@@ -221,6 +221,31 @@ func (s *Store) RunningRecords(ctx context.Context) (RunningRecords, error) {
 	return result, nil
 }
 
+
+func (s *Store) GetRunningAnalyticsCache(ctx context.Context, timezone string) ([]byte, bool, error) {
+	var payload string
+	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_analytics_cache WHERE id = 1 AND timezone = ?", timezone).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read running analytics cache: %w", err)
+	}
+	return []byte(payload), true, nil
+}
+
+func (s *Store) SetRunningAnalyticsCache(ctx context.Context, timezone string, payload []byte) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO running_analytics_cache(id, timezone, payload_json, updated_at)
+		VALUES(1, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET timezone = excluded.timezone,
+			payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
+		timezone, string(payload), time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("write running analytics cache: %w", err)
+	}
+	return nil
+}
+
 func validatePage(limit, offset int) error {
 	if limit < 1 || limit > 100 {
 		return errors.New("limit must be between 1 and 100")
