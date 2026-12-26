@@ -125,7 +125,7 @@
         return;
       }
       showMainApp();
-      await Promise.all([loadRunningSummary(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+      await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
     } catch (error) {
       showOnboardingProfile();
       byId("profile-message").textContent = error.message || "Could not load HEX profile.";
