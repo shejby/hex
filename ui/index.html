@@ -21,14 +21,21 @@
       </div>
     </header>
 
+    <nav class="primary-nav" id="primary-nav" aria-label="Main navigation" hidden>
+      <button type="button" data-view-target="overview" class="active">Overview</button>
+      <button type="button" data-view-target="workouts">Workouts</button>
+      <button type="button" data-view-target="import">Import</button>
+      <button type="button" data-view-target="settings">Settings</button>
+    </nav>
+
     <main>
-      <section class="intro">
+      <section class="intro" id="intro-panel" hidden>
         <p class="eyebrow">YOUR HEALTH DATA, YOUR INFRASTRUCTURE</p>
         <h1>Health data,<br><span>under your control.</span></h1>
         <p class="intro-copy">A private place to bring your health data together. Your original exports stay on your own server.</p>
       </section>
 
-      <section class="panel profile-panel" aria-labelledby="profile-title">
+      <section class="panel profile-panel" data-app-view="settings" id="profile-panel" aria-labelledby="profile-title" hidden>
         <div class="panel-heading"><div><p class="eyebrow">YOUR PROFILE</p><h2 id="profile-title">Make HEX yours</h2></div><span class="step">PROFILE</span></div>
         <p class="muted">Set your running goals and preferences. You can change them any time.</p>
         <form id="profile-form" class="profile-form">
@@ -42,7 +49,25 @@
         </form>
       </section>
 
-      <section class="panel import-panel" aria-labelledby="import-title">
+      <section class="panel token-settings-panel" data-app-view="settings" id="token-settings-panel" aria-labelledby="token-settings-title" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">DATA CONNECTION</p><h2 id="token-settings-title">HealthExport connection</h2></div></div>
+        <p class="muted">Use a Bearer token in HealthExport to send exports directly to this profile. The token is shown only when created or rotated.</p>
+        <p id="ingest-token-status" class="privacy-note" role="status">Checking connection…</p>
+        <div class="token-actions"><button type="button" id="create-ingest-token">Generate / rotate token</button><button type="button" id="revoke-ingest-token" class="button-quiet">Revoke token</button></div>
+        <div id="ingest-token-output" class="token-output" hidden><label>Ingestion URL</label><code id="ingest-endpoint"></code><button type="button" class="button-quiet" id="copy-ingest-endpoint">Copy URL</button><label>Authorization header</label><code id="ingest-token-value"></code><button type="button" class="button-quiet" id="copy-ingest-token">Copy header</button></div>
+        <p id="ingest-token-message" class="privacy-note" role="status"></p>
+      </section>
+
+      <section class="panel onboarding-connect-panel" id="onboarding-connect-panel" hidden aria-labelledby="onboarding-connect-title">
+        <div class="panel-heading"><div><p class="eyebrow">STEP 2 · CONNECT</p><h2 id="onboarding-connect-title">Connect HealthExport</h2></div><span class="step">OPTIONAL</span></div>
+        <p class="muted">Create a private Bearer token for this profile. Add the header below to HealthExport upload settings.</p>
+        <div id="onboarding-token-output" class="token-output" hidden><label>Ingestion URL</label><code id="onboarding-ingest-endpoint"></code><button type="button" class="button-quiet" id="onboarding-copy-endpoint">Copy URL</button><label>Authorization header</label><code id="onboarding-token-value"></code><button type="button" class="button-quiet" id="onboarding-copy-token">Copy header</button></div>
+        <p id="onboarding-token-message" class="privacy-note" role="status">Generating a secure token…</p>
+        <div class="profile-actions"><button type="button" id="onboarding-create-token" class="button-quiet">Generate / rotate token</button><button type="button" id="onboarding-finish">Continue to HEX →</button></div>
+        <p><button type="button" id="onboarding-skip" class="text-button">I'll connect HealthExport later</button></p>
+      </section>
+
+      <section class="panel import-panel" data-app-view="import" aria-labelledby="import-title" hidden>
         <div class="panel-heading">
           <div>
             <p class="eyebrow">DATA INGESTION</p>
@@ -70,7 +95,7 @@
         <div id="import-result" class="result" role="status" aria-live="polite" hidden></div>
       </section>
 
-      <section class="data-section running-dashboard" aria-labelledby="running-title">
+      <section class="data-section running-dashboard" data-app-view="overview" aria-labelledby="running-title" hidden>
         <div class="section-heading"><div><p class="eyebrow">RUNNING OVERVIEW</p><h2 id="running-title">This week</h2></div><span class="count-label" id="running-week-label">Loading…</span></div>
         <div id="running-message" class="inline-message" role="status" aria-live="polite">Loading running summary…</div>
         <div id="running-dashboard-content" hidden>
@@ -83,7 +108,7 @@
         </div>
       </section>
 
-      <section class="data-section" aria-labelledby="workouts-title">
+      <section class="data-section" data-app-view="workouts" aria-labelledby="workouts-title" hidden>
         <div class="section-heading">
           <div>
             <p class="eyebrow">YOUR DATA</p>
@@ -117,7 +142,7 @@
         </div>
       </section>
 
-      <section class="data-section workout-detail-section" id="workout-detail-section" aria-labelledby="workout-detail-title" hidden>
+      <section class="data-section workout-detail-section" data-app-view="workouts" id="workout-detail-section" aria-labelledby="workout-detail-title" hidden>
         <div class="section-heading">
           <div><p class="eyebrow">WORKOUT</p><h2 id="workout-detail-title">Workout details</h2></div>
           <button class="button-quiet" id="workout-detail-close" type="button">Close</button>
@@ -127,7 +152,7 @@
           <div id="workout-detail-content" class="detail-content" hidden></div>
         </div>
       </section>
-      <section class="data-section" aria-labelledby="imports-title">
+      <section class="data-section" data-app-view="import" aria-labelledby="imports-title" hidden>
         <div class="section-heading">
           <div>
             <p class="eyebrow">INGESTION LOG</p>
