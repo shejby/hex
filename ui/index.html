@@ -37,7 +37,12 @@
         <p class="intro-copy">A private place to bring your health data together. Your original exports stay on your own server.</p>
       </section>
 
-      <section class="panel profile-panel" data-app-view="settings" id="profile-panel" aria-labelledby="profile-title" hidden>
+      <nav class="settings-nav" aria-label="Settings sections" id="settings-nav" data-app-view="settings">
+        <button type="button" data-settings-target="profile" class="active" aria-current="page">Profile</button>
+        <button type="button" data-settings-target="connection">HealthExport connection</button>
+      </nav>
+
+      <section class="panel profile-panel" data-settings-section="profile" data-app-view="settings" id="profile-panel" aria-labelledby="profile-title" hidden>
         <div class="panel-heading"><div><p class="eyebrow">YOUR PROFILE</p><h2 id="profile-title">Make HEX yours</h2></div><span class="step">PROFILE</span></div>
         <p class="muted">Set your running goals and preferences. You can change them any time.</p>
         <form id="profile-form" class="profile-form">
@@ -48,17 +53,17 @@
           <label>Weekly distance (km) <input id="goal-weekly" type="number" min="0" max="1000" step="0.5" value="18" required></label>
           <label>Annual distance (km) <input id="goal-annual" type="number" min="0" max="100000" value="1000" required></label>
           <label>Annual milestone interval (km) <input id="goal-milestone" type="number" min="0" max="100000" step="1" value="100" required><small class="muted">Set to 0 to hide milestones.</small></label>
-          <div class="profile-actions"><p id="profile-message" class="privacy-note" role="status">One local profile. No login required.</p><button type="submit">Save profile →</button></div>
+          <div class="profile-actions"><p id="profile-message" class="profile-save-state privacy-note" role="status" aria-live="polite">Saved · one local profile.</p><button type="submit">Save profile →</button></div>
         </form>
       </section>
 
-      <section class="panel token-settings-panel" data-app-view="settings" id="token-settings-panel" aria-labelledby="token-settings-title" hidden>
+      <section class="panel token-settings-panel" data-settings-section="connection" data-app-view="settings" id="token-settings-panel" aria-labelledby="token-settings-title" hidden>
         <div class="panel-heading"><div><p class="eyebrow">DATA CONNECTION</p><h2 id="token-settings-title">HealthExport connection</h2></div></div>
-        <p class="muted">Use a Bearer token in HealthExport to send exports directly to this profile. The token is shown only when created or rotated.</p>
+        <p class="muted">Use a Bearer token in HealthExport to send exports directly to this profile. A new token is shown once; rotating it immediately invalidates the previous token. HEX stores only a hash, so an existing secret cannot be retrieved.</p>
         <p id="ingest-token-status" class="privacy-note" role="status">Checking connection…</p>
         <div class="token-actions"><button type="button" id="create-ingest-token">Generate / rotate token</button><button type="button" id="revoke-ingest-token" class="button-quiet">Revoke token</button></div>
         <div id="ingest-token-output" class="token-output" hidden><label>Ingestion URL</label><code id="ingest-endpoint"></code><button type="button" class="button-quiet" id="copy-ingest-endpoint">Copy URL</button><label>Authorization header</label><code id="ingest-token-value"></code><button type="button" class="button-quiet" id="copy-ingest-token">Copy header</button></div>
-        <p id="ingest-token-message" class="privacy-note" role="status"></p>
+        <p id="ingest-token-message" class="privacy-note" role="status" aria-live="polite"></p>
       </section>
 
       <section class="panel onboarding-connect-panel" id="onboarding-connect-panel" hidden aria-labelledby="onboarding-connect-title">
