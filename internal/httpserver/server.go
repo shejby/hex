@@ -117,7 +117,8 @@ func listWorkouts(reader Reader) http.HandlerFunc {
 		items, page, err := reader.ListWorkouts(r.Context(), limit, offset, from, to)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) { writeError(w, http.StatusRequestTimeout, "request cancelled"); return }
-			writeError(w, http.StatusBadRequest, err.Error())
+			if errors.Is(err, storage.ErrInvalidFilter) { writeError(w, http.StatusBadRequest, err.Error()); return }
+			writeReadError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, pageResponse[storage.WorkoutSummary]{Items: items, Page: page})

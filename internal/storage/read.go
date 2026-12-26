@@ -68,11 +68,11 @@ func (s *Store) ListImports(ctx context.Context, limit, offset int) ([]ImportRec
 
 func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to string) ([]WorkoutSummary, Page, error) {
 	if err := validatePage(limit, offset); err != nil { return nil, Page{}, err }
-	if from != "" { if _, err := time.Parse(time.RFC3339Nano, from); err != nil { return nil, Page{}, errors.New("from must be an RFC 3339 timestamp") } }
-	if to != "" { if _, err := time.Parse(time.RFC3339Nano, to); err != nil { return nil, Page{}, errors.New("to must be an RFC 3339 timestamp") } }
+	if from != "" { if _, err := time.Parse(time.RFC3339Nano, from); err != nil { return nil, Page{}, fmt.Errorf("%w: from must be an RFC 3339 timestamp", ErrInvalidFilter) } }
+	if to != "" { if _, err := time.Parse(time.RFC3339Nano, to); err != nil { return nil, Page{}, fmt.Errorf("%w: to must be an RFC 3339 timestamp", ErrInvalidFilter) } }
 	if from != "" && to != "" {
 		start, _ := time.Parse(time.RFC3339Nano, from); end, _ := time.Parse(time.RFC3339Nano, to)
-		if end.Before(start) { return nil, Page{}, errors.New("to must not be before from") }
+		if end.Before(start) { return nil, Page{}, fmt.Errorf("%w: to must not be before from", ErrInvalidFilter) }
 	}
 	where := " WHERE (? = '' OR julianday(start_date) >= julianday(?)) AND (? = '' OR julianday(start_date) <= julianday(?))"
 	var total int64
