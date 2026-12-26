@@ -37,11 +37,13 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add a local single-profile setup without authentication.
 - [x] Persist profile preferences and running goals in SQLite.
 - [x] Add a profile API and setup form.
+- [x] Add a first-run profile and HealthExport connection flow with persisted completion state.
 - [ ] Scope all records and API queries to a profile before multi-profile support.
 
 ## 4. Initial UI
 
 - [x] Add a responsive static UI shell with HealthExport upload and service/build status.
+- [x] Split the UI into Overview, Workouts, Import, and Settings views.
 - [x] Show import history and status from read APIs.
 - [x] Show a date-filterable, paginated workout list.
 - [x] Show workout details.
