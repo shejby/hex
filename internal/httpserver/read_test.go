@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +20,11 @@ func (fakeReader) ListImports(context.Context, int, int) ([]storage.ImportRecord
 
 func (fakeReader) ListWorkouts(_ context.Context, limit, offset int, _, _ string) ([]storage.WorkoutSummary, storage.Page, error) {
 	return []storage.WorkoutSummary{{ID: 2, SourceID: "synthetic-read-001", Type: "running", StartDate: "2001-02-03T03:00:00Z"}}, storage.Page{Limit: limit, Offset: offset, Total: 1}, nil
+}
+
+func (fakeReader) WriteWorkoutsCSV(_ context.Context, dst io.Writer, _, _ string) (int64, error) {
+	_, err := io.WriteString(dst, "source_name,source_workout_id,activity_type,display_name,start_date,end_date,distance,distance_unit,duration_seconds,energy,energy_unit\n")
+	return 0, err
 }
 
 func (fakeReader) GetWorkout(_ context.Context, id int64) (storage.WorkoutDetail, error) {
@@ -61,6 +67,32 @@ func TestReadAPIEndpoints(t *testing.T) {
 				t.Errorf("%s invalid JSON: %v", tc.path, err)
 			}
 		}
+	}
+}
+
+func TestWorkoutCSVExport(t *testing.T) {
+	handler := New(combinedFake{fakeImporter: &fakeImporter{}})
+	req := httptest.NewRequest(http.MethodGet, "/api/workouts/export.csv?from=2001-02-01T00:00:00Z", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/csv; charset=utf-8" {
+		t.Fatalf("content type=%q", got)
+	}
+	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="hex-workouts.csv"` {
+		t.Fatalf("content disposition=%q", got)
+	}
+	if !strings.Contains(rec.Body.String(), "source_workout_id") {
+		t.Fatalf("CSV header missing: %q", rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/workouts/export.csv?from=not-a-date", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid filter status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }
 
