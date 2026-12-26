@@ -293,8 +293,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .update-release-heading { align-items:flex-start; flex-direction:column; }
 }
 
-.update-progress { display:block; width:100%; height:7px; margin:15px 0 0; accent-color:var(--green); }
-
 /* Training history charts with a shared, labelled distance axis */
 .history-chart { display:grid; grid-template-columns:42px minmax(0,1fr); gap:9px; min-width:0; margin:12px 0 4px; }
 .history-chart-axis { display:flex; flex-direction:column; justify-content:space-between; height:158px; padding:2px 0 22px; color:var(--muted); font-size:9px; text-align:right; font-variant-numeric:tabular-nums; }
