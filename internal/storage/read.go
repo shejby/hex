@@ -342,6 +342,31 @@ func (s *Store) ListRunningRoutes(ctx context.Context) ([]RunningRoute, error) {
 	return routes, nil
 }
 
+
+func (s *Store) GetRunningEffortsCache(ctx context.Context) ([]byte, bool, error) {
+	var payload string
+	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_efforts_cache WHERE id = 1").Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read running efforts cache: %w", err)
+	}
+	return []byte(payload), true, nil
+}
+
+func (s *Store) SetRunningEffortsCache(ctx context.Context, payload []byte) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO running_efforts_cache(id, payload_json, updated_at)
+		VALUES(1, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json,
+			updated_at = excluded.updated_at`,
+		string(payload), time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("write running efforts cache: %w", err)
+	}
+	return nil
+}
+
 func validatePage(limit, offset int) error {
 	if limit < 1 || limit > 100 {
 		return errors.New("limit must be between 1 and 100")
