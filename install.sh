@@ -210,10 +210,13 @@ server {
     root /var/www/hex;
     index index.html;
 
-    client_max_body_size 16m;
+    client_max_body_size 512m;
+    client_body_timeout 15m;
 
     location /api/ {
         proxy_request_buffering off;
+        proxy_read_timeout 15m;
+        proxy_send_timeout 15m;
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
