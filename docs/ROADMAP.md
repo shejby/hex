@@ -32,7 +32,14 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add pagination and bounded date filters.
 - [x] Ensure API responses never expose filesystem paths or secrets.
 
-## 3. Initial UI
+## 3. Profiles and goals
+
+- [x] Add a local single-profile setup without authentication.
+- [x] Persist profile preferences and running goals in SQLite.
+- [x] Add a profile API and setup form.
+- [ ] Scope all records and API queries to a profile before multi-profile support.
+
+## 4. Initial UI
 
 - [x] Add a responsive static UI shell with HealthExport upload and service/build status.
 - [x] Show import history and status from read APIs.
@@ -42,7 +49,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
 - [x] Publish the UI as a separate archive with the backend release version.
 
-## 4. Reliable self-hosting
+## 5. Reliable self-hosting
 
 - [ ] Add configuration validation and safe network defaults.
 - [x] Provide a systemd deployment and installer.
@@ -51,7 +58,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [ ] Add database and source-archive backup/restore procedures.
 - [ ] Add operational logging that excludes personal health data.
 
-## 5. Expand carefully
+## 6. Expand carefully
 
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.

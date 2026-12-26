@@ -17,8 +17,6 @@
         <span>HEX</span>
       </a>
       <div class="topbar-meta">
-        <span class="status-dot" id="service-dot"></span>
-        <span id="service-status" role="status">Checking service…</span>
         <span class="version" id="app-version">version unknown</span>
       </div>
     </header>
@@ -28,6 +26,20 @@
         <p class="eyebrow">YOUR HEALTH DATA, YOUR INFRASTRUCTURE</p>
         <h1>Health data,<br><span>under your control.</span></h1>
         <p class="intro-copy">A private place to bring your health data together. Your original exports stay on your own server.</p>
+      </section>
+
+      <section class="panel profile-panel" aria-labelledby="profile-title">
+        <div class="panel-heading"><div><p class="eyebrow">YOUR PROFILE</p><h2 id="profile-title">Make HEX yours</h2></div><span class="step">PROFILE</span></div>
+        <p class="muted">Set your running goals and preferences. You can change them any time.</p>
+        <form id="profile-form" class="profile-form">
+          <label>Name <input id="profile-name" maxlength="80" required placeholder="Your name"></label>
+          <label>Distance unit <select id="profile-unit"><option value="km">Kilometres (km)</option><option value="mi">Miles (mi)</option></select></label>
+          <label>Timezone <input id="profile-timezone" value="Europe/Prague" required></label>
+          <label>Runs per week <input id="goal-runs" type="number" min="1" max="14" value="3" required></label>
+          <label>Weekly distance (km) <input id="goal-weekly" type="number" min="0" max="1000" step="0.5" value="18" required></label>
+          <label>Annual distance (km) <input id="goal-annual" type="number" min="0" max="100000" value="1000" required></label>
+          <div class="profile-actions"><p id="profile-message" class="privacy-note" role="status">One local profile. No login required.</p><button type="submit">Save profile →</button></div>
+        </form>
       </section>
 
       <section class="panel import-panel" aria-labelledby="import-title">
@@ -118,20 +130,6 @@
         </div>
       </section>
 
-      <section class="lower-grid">
-        <article class="info-card">
-          <p class="eyebrow">SYSTEM</p>
-          <h3>Service status</h3>
-          <p class="card-value" id="health-value">Checking…</p>
-          <p class="muted" id="health-detail">Waiting for the local API.</p>
-        </article>
-        <article class="info-card">
-          <p class="eyebrow">NEXT UP</p>
-          <h3>Explore your workouts</h3>
-          <p class="muted">Select a workout to explore its heart rate, metric series and route. Detailed workout views are the next step.</p>
-          <span class="coming-soon">DETAILS IN PROGRESS</span>
-        </article>
-      </section>
     </main>
 
     <footer>

@@ -115,3 +115,11 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .pagination > div { width: 100%; }
   .pagination button { flex: 1; }
 }
+
+.profile-panel { padding: 27px 30px; margin-bottom: 20px; }
+.profile-panel > .muted { margin: 10px 0 20px; }
+.profile-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.profile-form label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.profile-form input, .profile-form select { width: 100%; min-height: 39px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
+.profile-actions { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 15px; padding-top: 5px; }
+@media (max-width: 650px) { .profile-panel { padding: 22px 18px; } .profile-form { grid-template-columns: 1fr 1fr; } .profile-actions { align-items: stretch; flex-direction: column; } }

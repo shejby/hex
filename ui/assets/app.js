@@ -13,6 +13,52 @@
     filters: { from: "", to: "" }
   };
 
+  const profileForm = byId("profile-form");
+  if (profileForm) {
+    const loadProfile = async () => {
+      try {
+        const p = await requestJSON("/api/profile");
+        byId("profile-name").value = p.name || "";
+        byId("profile-unit").value = p.distance_unit || "km";
+        byId("profile-timezone").value = p.timezone || "Europe/Prague";
+        byId("goal-runs").value = p.weekly_run_goal;
+        byId("goal-weekly").value = p.weekly_distance_goal_km;
+        byId("goal-annual").value = p.annual_distance_goal_km;
+        byId("profile-title").textContent = p.name ? "Your profile" : "Make HEX yours";
+      } catch (error) {
+        byId("profile-message").textContent = error.message || "Could not load profile settings.";
+      }
+    };
+    profileForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = profileForm.querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: byId("profile-name").value,
+            distance_unit: byId("profile-unit").value,
+            timezone: byId("profile-timezone").value,
+            weekly_run_goal: Number(byId("goal-runs").value),
+            weekly_distance_goal_km: Number(byId("goal-weekly").value),
+            annual_distance_goal_km: Number(byId("goal-annual").value)
+          })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Could not save profile.");
+        byId("profile-message").textContent = "Profile and running goals saved.";
+        byId("profile-title").textContent = "Your profile";
+      } catch (error) {
+        byId("profile-message").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    loadProfile();
+  }
+
   const showResult = (message, isError = false) => {
     result.hidden = false;
     result.classList.toggle("error", isError);
@@ -55,29 +101,14 @@
     return payload;
   };
 
-  const refreshStatus = async () => {
-    const dot = byId("service-dot");
+  const refreshVersion = async () => {
     try {
-      const [healthResponse, metricsResponse] = await Promise.all([
-        fetch("/healthz", { cache: "no-store" }),
-        fetch("/metrics", { cache: "no-store" })
-      ]);
-      if (!healthResponse.ok) throw new Error("Health check returned " + healthResponse.status);
-      const health = await healthResponse.json();
-      if (health.status !== "ok") throw new Error("Service is not healthy");
-      dot.className = "status-dot ok";
-      byId("service-status").textContent = "Service online";
-      byId("health-value").textContent = "Operational";
-      byId("health-detail").textContent = "HEX API is responding.";
-      if (metricsResponse.ok) {
-        const info = parseBuildInfo(await metricsResponse.text());
-        if (info) byId("app-version").textContent = info.version;
-      }
+      const response = await fetch("/metrics", { cache: "no-store" });
+      if (!response.ok) return;
+      const info = parseBuildInfo(await response.text());
+      if (info && byId("app-version")) byId("app-version").textContent = info.version;
     } catch (_error) {
-      dot.className = "status-dot error";
-      byId("service-status").textContent = "Service unavailable";
-      byId("health-value").textContent = "Unavailable";
-      byId("health-detail").textContent = "Could not reach the HEX API through this web server.";
+      // Build metadata is informational.
     }
   };
 
@@ -271,7 +302,7 @@
     });
   }
 
-  refreshStatus();
+  refreshVersion();
   loadWorkouts();
   loadImports();
 })();

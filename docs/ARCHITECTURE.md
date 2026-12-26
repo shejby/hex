@@ -26,6 +26,12 @@ The first integration target is HealthExport JSON. The importer is transport-ind
 
 Avoid microservices and background infrastructure until a concrete requirement justifies them.
 
+## Profiles and goals
+
+HEX starts with one local profile and deliberately has no login or account authentication. The profile is stored in SQLite with a stable numeric ID; imports and workouts carry a profile ID so future multi-profile support can be added without redesigning the core records. The initial UI edits the local profile through `GET /api/profile` and `PUT /api/profile`. The initial profile stores display name, running focus, distance unit, IANA timezone, weekly run count goal, weekly distance goal, and annual distance goal. The first profile is created automatically as ID 1.
+
+The API is still intended for trusted local access only. Profile IDs are not an authentication or authorization boundary.
+
 ## Import pipeline
 
 ```text

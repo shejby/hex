@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -24,6 +25,11 @@ type Reader interface {
 	ListImports(context.Context, int, int) ([]storage.ImportRecord, storage.Page, error)
 	ListWorkouts(context.Context, int, int, string, string) ([]storage.WorkoutSummary, storage.Page, error)
 	GetWorkout(context.Context, int64) (storage.WorkoutDetail, error)
+}
+
+type ProfileStore interface {
+	GetProfile(context.Context) (storage.Profile, error)
+	UpdateProfile(context.Context, storage.Profile) (storage.Profile, error)
 }
 
 type healthResponse struct {
@@ -48,10 +54,55 @@ func New(importer Importer) http.Handler {
 	mux.HandleFunc("POST /api/imports", importDocument(importer))
 
 	reader, _ := importer.(Reader)
+	profiles, _ := importer.(ProfileStore)
+	mux.HandleFunc("GET /api/profile", getProfile(profiles))
+	mux.HandleFunc("PUT /api/profile", updateProfile(profiles))
 	mux.HandleFunc("GET /api/imports", listImports(reader))
 	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
 	mux.HandleFunc("GET /api/workouts/{id}", getWorkout(reader))
 	return securityHeaders(mux)
+}
+
+func getProfile(profiles ProfileStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if profiles == nil {
+			writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable")
+			return
+		}
+		profile, err := profiles.GetProfile(r.Context())
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, profile)
+	}
+}
+
+func updateProfile(profiles ProfileStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if profiles == nil {
+			writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+		var profile storage.Profile
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&profile); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid profile settings")
+			return
+		}
+		if err := decoder.Decode(&struct{}{}); err != io.EOF {
+			writeError(w, http.StatusBadRequest, "request must contain one JSON object")
+			return
+		}
+		updated, err := profiles.UpdateProfile(r.Context(), profile)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, updated)
+	}
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
