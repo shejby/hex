@@ -35,6 +35,9 @@ var workoutDateIndexMigration string
 //go:embed migrations/006_running_analytics_cache.sql
 var runningAnalyticsCacheMigration string
 
+//go:embed migrations/007_annual_milestone.sql
+var annualMilestoneMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
@@ -96,7 +99,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []struct {
 		version int
 		script  string
-	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}, {6, runningAnalyticsCacheMigration}}
+	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}, {6, runningAnalyticsCacheMigration}, {7, annualMilestoneMigration}}
 	for _, migration := range migrations {
 		var applied bool
 		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", migration.version).Scan(&applied); err != nil {
