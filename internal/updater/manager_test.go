@@ -68,7 +68,8 @@ func TestRequestCreatesSingleFixedRequest(t *testing.T) {
 		t.Fatalf("request content = %q", data)
 	}
 	if err := manager.Request(); err == nil || !strings.Contains(err.Error(), "already queued") {
-		t.Fatalf("second request error = %v", err)}
+		t.Fatalf("second request error = %v", err)
+	}
 }
 
 func TestRequestRejectsConcurrentStatus(t *testing.T) {
