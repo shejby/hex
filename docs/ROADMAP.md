@@ -53,18 +53,19 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 5. Reliable self-hosting
 
-- [ ] Add configuration validation and safe network defaults.
+- [x] Add configuration validation and safe network defaults.
 - [x] Provide a systemd deployment and installer.
 - [x] Document optional Nginx LAN setup and reverse-proxy configuration.
-- [ ] Document authentication requirements for remote access.
-- [ ] Add database and source-archive backup/restore procedures.
-- [ ] Add operational logging that excludes personal health data.
+- [x] Document authentication requirements for remote access.
+- [x] Add database and source-archive backup/restore procedures.
+- [x] Add operational logging that excludes personal health data.
 
 ## 6. Expand carefully
 
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.
 - [ ] Add export and interoperability options.
+  - [x] Add a documented, filtered workout-summary CSV export.
 - [x] Improve dashboards based on actual use (running overview, annual progress, dedicated Stats view, training history, and all-time records).
 
 ### Running analytics and statistics
