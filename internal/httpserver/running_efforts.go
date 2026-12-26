@@ -49,15 +49,15 @@ type gpsRoutePoint struct {
 }
 
 type timedGPSPoint struct {
-	lat float64
-	lon float64
-	at time.Time
+	lat      float64
+	lon      float64
+	at       time.Time
 	distance float64
 }
 
 type bestEffort struct {
-	duration float64
-	date string
+	duration  float64
+	date      string
 	workoutID int64
 }
 
