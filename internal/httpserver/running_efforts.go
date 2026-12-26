@@ -102,7 +102,7 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 					points = points[:0]
 					continue
 				}
-				if point.HorizontalAccuracy != nil && (*point.HorizontalAccuracy < 0 || *point.HorizontalAccuracy > 50) {
+				if !gpsPointAccuracyAcceptable(point) {
 					// An inaccurate fix is not safe to use, but it must not split an
 					// otherwise continuous route. The next valid point is still checked
 					// against the previous accepted point for time gaps and GPS jumps.
@@ -185,4 +185,9 @@ func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
 	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
 		math.Cos(lat1*toRadians)*math.Cos(lat2*toRadians)*math.Sin(dLon/2)*math.Sin(dLon/2)
 	return 2 * earthRadius * math.Asin(math.Sqrt(a))
+}
+
+func gpsPointAccuracyAcceptable(point gpsRoutePoint) bool {
+	return point.HorizontalAccuracy == nil ||
+		(*point.HorizontalAccuracy >= 0 && *point.HorizontalAccuracy <= 50)
 }
