@@ -97,7 +97,7 @@ The SQLite database and source archive are created with restrictive permissions.
 
 The data directory is configurable through `HEX_DATA_DIR`. It defaults to `./data`; under the systemd unit's `/opt/hex` working directory this resolves to `/opt/hex/data`.
 
-## Read API direction
+## Build metadata\n\nRelease builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.\n\n## Read API direction
 
 - `GET /api/imports` — list import history.
 - `GET /api/workouts` — query normalized workouts.
