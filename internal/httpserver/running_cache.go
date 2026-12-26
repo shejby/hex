@@ -2,7 +2,6 @@ package httpserver
 
 import (
 	"context"
-	"fmt"
 	"net/http/httptest"
 )
 
@@ -13,11 +12,6 @@ func precomputeRunningCaches(ctx context.Context, reader Reader, profiles Profil
 	if reader == nil || profiles == nil {
 		return nil
 	}
-	profile, err := profiles.GetProfile(ctx)
-	if err != nil {
-		return fmt.Errorf("read profile for running cache warmup: %w", err)
-	}
-
 	analytics := httptest.NewRecorder()
 	analyticsRequest := httptest.NewRequest("GET", "/api/running/analytics", nil).WithContext(ctx)
 	runningAnalytics(reader, profiles)(analytics, analyticsRequest)
@@ -31,6 +25,5 @@ func precomputeRunningCaches(ctx context.Context, reader Reader, profiles Profil
 	if efforts.Code >= 400 {
 		return fmt.Errorf("precompute running efforts: HTTP %d", efforts.Code)
 	}
-	_ = profile // profile lookup ensures the settings row is ready before warming.
 	return nil
 }
