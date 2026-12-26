@@ -131,6 +131,6 @@ These are project requirements, not optional cleanup tasks:
 
 ## Deployment
 
-The preferred deployment is a single Go binary managed by systemd, with SQLite on local persistent storage. A reverse proxy may provide TLS and an additional access-control layer. The service should bind to loopback or a trusted private interface by default.
+The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the loopback-only Go service. See [the Nginx deployment guide](deployment/nginx.md). The service should bind to loopback by default.
 
 Backups must include both the database and source archive, be access-controlled, and have a documented restore procedure.
