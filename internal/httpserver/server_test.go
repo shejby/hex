@@ -200,3 +200,25 @@ func TestImportUnavailableStore(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }
+
+func TestMetricsExposeBuildInfo(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	rec := httptest.NewRecorder()
+
+	New(nil).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "text/plain; version=0.0.4; charset=utf-8" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	for _, want := range []string{
+		"# TYPE hex_build_info gauge",
+		`hex_build_info{version="dev",commit="unknown",build_time="unknown"} 1`,
+	} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("metrics response does not contain %q: %s", want, rec.Body.String())
+		}
+	}
+}
