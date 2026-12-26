@@ -19,6 +19,12 @@ The installer does not overwrite an existing HEX Nginx site or enabled-site
 entry. If either already exists, it leaves it untouched. Review the generated
 configuration and run `sudo nginx -t` before reloading after manual edits.
 
+New installations also install `/usr/local/bin/hex-update`. Run
+`sudo hex-update` to update HEX and, when this UI is installed, its matching
+static assets. Use `sudo hex-update --no-ui` to update only the backend.
+The command downloads the release installer and verifies its SHA-256 checksum
+before executing it as root. The web application itself cannot trigger updates.
+
 The generated site uses `server_name hex.local`. Change that to a hostname
 resolved by your LAN DNS (or another name you use) and point it at the HEX
 server. The installer does not change firewall rules or configure DNS.
