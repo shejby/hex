@@ -96,36 +96,25 @@ func Decode(r io.Reader, maxBytes int64) (Document, error) {
 		return Document{}, fmt.Errorf("%w: %v", ErrInvalidJSON, err)
 	}
 	if _, err := parseTimestamp("export_date", doc.ExportDate); err != nil {
-		return Document{}, err
+		return Document{}, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
 	}
 	start, err := parseTimestamp("date_range.start", doc.DateRange.Start)
 	if err != nil {
-		return Document{}, err
+		return Document{}, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
 	}
 	end, err := parseTimestamp("date_range.end", doc.DateRange.End)
 	if err != nil {
-		return Document{}, err
+		return Document{}, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
 	}
 	if end.Before(start) {
-		return Document{}, fmt.Errorf("date_range.end must not be before date_range.start")
+		return Document{}, fmt.Errorf("%w: date_range.end must not be before date_range.start", ErrInvalidDocument)
 	}
 	if doc.Workouts == nil {
 		doc.Workouts = []Workout{}
 	}
 	for i, workout := range doc.Workouts {
-		if workout.ID == "" || workout.Type == "" {
-			return Document{}, fmt.Errorf("workouts[%d] requires id and type", i)
-		}
-		workoutStart, err := parseTimestamp(fmt.Sprintf("workouts[%d].start_date", i), workout.StartDate)
-		if err != nil {
+		if err := validateWorkout(i, workout); err != nil {
 			return Document{}, err
-		}
-		workoutEnd, err := parseTimestamp(fmt.Sprintf("workouts[%d].end_date", i), workout.EndDate)
-		if err != nil {
-			return Document{}, err
-		}
-		if workoutEnd.Before(workoutStart) {
-			return Document{}, fmt.Errorf("workouts[%d].end_date must not be before start_date", i)
 		}
 	}
 	doc.Raw = append(json.RawMessage(nil), data...)
