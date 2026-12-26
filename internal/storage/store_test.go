@@ -10,7 +10,7 @@ import (
 )
 
 func TestImportPreservesSourceAndDeduplicates(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	store, err := Open(context.Background(), filepath.Join(root, "data", "hex.db"), filepath.Join(root, "data", "imports"))
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestOpenRequiresAbsolutePaths(t *testing.T) {
 }
 
 func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
-	root := t.TempDir()
+	root := privateTempDir(t)
 	dataDir := filepath.Join(root, "shared")
 	if err := os.Mkdir(dataDir, 0755); err != nil {
 		t.Fatal(err)
@@ -113,4 +113,13 @@ func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
 	if info.Mode().Perm() != 0755 {
 		t.Fatalf("Open changed shared directory permissions to %o", info.Mode().Perm())
 	}
+}
+
+func privateTempDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
