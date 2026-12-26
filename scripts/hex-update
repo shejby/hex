@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 if (( $# != 0 )); then
-  printf '[hex-update] This helper accepts no arguments.\\n' >&2
+  printf '[hex-update] This helper accepts no arguments.\n' >&2
   exit 2
 fi
 
@@ -38,12 +38,12 @@ fail_update() {
   exit 1
 }
 RELEASE_VERSION="unknown"
+write_status "checking" "" "Checking the latest official HEX release."
+rm -f -- "$REQUEST_FILE"
 TMP_DIR="$(mktemp -d -t hex-update.XXXXXX)"
 cleanup() { rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 
-write_status "checking" "" "Checking the latest official HEX release."
-rm -f -- "$REQUEST_FILE"
 RELEASE_JSON="$TMP_DIR/release.json"
 if ! curl --fail --silent --show-error --location "$RELEASE_API" -o "$RELEASE_JSON"; then
   fail_update "Could not retrieve the latest release metadata."
