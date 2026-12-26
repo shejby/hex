@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,6 +64,16 @@ func (f *fakeImporter) Import(_ context.Context, doc healthimport.Document) (sto
 	f.called = true
 	f.doc = doc
 	return f.result, f.err
+}
+
+type oversizedImportTest struct {
+	*fakeImporter
+	receivedLimit int64
+}
+
+func (f *oversizedImportTest) ImportReader(_ context.Context, _ int64, _ io.Reader, maxBytes int64) (storage.ImportResult, error) {
+	f.receivedLimit = maxBytes
+	return storage.ImportResult{}, healthimport.ErrTooLarge
 }
 
 func TestHealth(t *testing.T) {
@@ -185,16 +196,15 @@ func TestImportRejectsInvalidJSON(t *testing.T) {
 }
 
 func TestImportEnforcesBodyLimit(t *testing.T) {
-	importer := &fakeImporter{}
-	body := strings.Repeat(" ", int(maxImportBytes)+1)
-	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader(body))
+	importer := &oversizedImportTest{fakeImporter: &fakeImporter{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/imports", strings.NewReader("synthetic oversized request"))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
 	New(importer).ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusRequestEntityTooLarge || importer.called {
-		t.Fatalf("status = %d, called = %t", rec.Code, importer.called)
+	if rec.Code != http.StatusRequestEntityTooLarge || importer.called || importer.receivedLimit != maxImportBytes {
+		t.Fatalf("status = %d, called = %t, limit = %d", rec.Code, importer.called, importer.receivedLimit)
 	}
 }
 
