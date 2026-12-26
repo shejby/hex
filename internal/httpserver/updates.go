@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -54,6 +55,13 @@ func requestUpdate(manager UpdateManager) http.HandlerFunc {
 		if r.ContentLength > 0 {
 			writeError(w, http.StatusBadRequest, "update requests do not accept a request body")
 			return
+		}
+		if r.Body != nil {
+			body, err := io.ReadAll(io.LimitReader(r.Body, 1))
+			if err != nil || len(body) != 0 {
+				writeError(w, http.StatusBadRequest, "update requests do not accept a request body")
+				return
+			}
 		}
 		if err := manager.Request(); err != nil {
 			switch {
