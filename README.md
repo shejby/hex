@@ -69,22 +69,19 @@ sudo bash ./install.sh
 sudo bash ./install.sh --add-ui
 ```
 
-The installer preserves `/opt/hex/config/hex.env` and application data. Pin a release with `sudo HEX_VERSION=v0.3.4 bash install.sh`. New installations also install a checksum-verified `/usr/local/bin/hex-update` command. Update HEX (and the UI too, if it is installed) with:
+The installer preserves `/opt/hex/config/hex.env` and application data. The same self-contained script handles fresh installs and upgrades. To install or update HEX to the latest release (including the UI if it is already installed):
 
 ```sh
-sudo hex-update
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash
 ```
 
-To update only the backend, use `sudo hex-update --no-ui`. Updates are explicit shell operations; the web application never runs privileged update commands.
-
-For a fresh installation without a local checkout, download and verify the installer from the latest release:
+For a fresh installation with the UI, add `--add-ui`:
 
 ```sh
-curl -fsSLo /tmp/hex-install.sh https://github.com/shejby/hex/releases/latest/download/hex-install.sh
-curl -fsSLo /tmp/hex-checksums.txt https://github.com/shejby/hex/releases/latest/download/checksums.txt
-(cd /tmp && grep -E '^[a-fA-F0-9]{64}[[:space:]]+\*?hex-install.sh$' hex-checksums.txt > hex-installer-checksum.txt && sha256sum --check hex-installer-checksum.txt)
-sudo bash /tmp/hex-install.sh --add-ui
+curl -fsSL https://github.com/shejby/hex/releases/latest/download/hex-install.sh | sudo bash -s -- --add-ui
 ```
+
+Use `--no-ui` to skip updating an existing UI. To pin a release when running from a local checkout, use `sudo HEX_VERSION=v0.3.4 bash install.sh`.
 
 Useful commands:
 
