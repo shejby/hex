@@ -363,6 +363,7 @@
         if (waitingForStart) {
           waitingForUpdateStart = false;
           updateRequestQueued = false;
+          byId("update-progress").hidden = true;
           byId("update-message").textContent = "The update request did not start. Check that the HEX update service is enabled.";
           byId("apply-update").disabled = false;
         }
