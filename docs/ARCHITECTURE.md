@@ -38,7 +38,7 @@ The API is still intended for trusted local access only. Profile IDs are not an 
 HTTP request
     |
     v
-Content-Type and 16 MiB body limit
+Content-Type and 512 MiB body limit
     |
     v
 HealthExport JSON decoding and validation
@@ -61,7 +61,7 @@ The parser and importer do not depend on the transport. A file upload and an API
 
 `POST /api/imports` accepts a HealthExport full-export JSON document with `Content-Type: application/json`.
 
-- Maximum request body: 16 MiB.
+- Maximum request body: 512 MiB.
 - New document: `201 Created`.
 - Previously imported identical document: `200 OK`, with `duplicate: true`.
 - Invalid or unsupported document: `400 Bad Request`.
