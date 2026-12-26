@@ -49,3 +49,41 @@ func TestHaversineMeters(t *testing.T) {
 		t.Fatalf("haversine distance = %.1f m", got)
 	}
 }
+
+func TestInaccurateGPSFixDoesNotFragmentLongEffort(t *testing.T) {
+	start := time.Date(2026, time.January, 1, 10, 0, 0, 0, time.UTC)
+	points := make([]timedGPSPoint, 0, 21100)
+	for i := 0; i <= 21100; i++ {
+		accuracy := float64(5)
+		if i%100 == 50 {
+			accuracy = 80
+		}
+		raw := gpsRoutePoint{HorizontalAccuracy: &accuracy}
+		if !gpsPointAccuracyAcceptable(raw) {
+			continue
+		}
+		points = append(points, timedGPSPoint{
+			at:       start.Add(time.Duration(i) * time.Second),
+			distance: float64(i),
+		})
+	}
+	best := make([]*bestEffort, len(runningEffortTargets))
+	evaluateEffortSegment(points, storage.RunningRoute{WorkoutID: 99, StartDate: "2026-01-01T10:00:00Z"}, best)
+	halfMarathonIndex := 10
+	if best[halfMarathonIndex] == nil {
+		t.Fatal("occasional inaccurate GPS fixes must not prevent a half-marathon effort")
+	}
+	if best[halfMarathonIndex].duration <= 0 {
+		t.Fatalf("half-marathon duration = %v, want positive duration", best[halfMarathonIndex].duration)
+	}
+}
+
+func TestGPSPointAccuracyAcceptsMissingAndGoodAccuracy(t *testing.T) {
+	good := 25.0
+	if !gpsPointAccuracyAcceptable(gpsRoutePoint{HorizontalAccuracy: &good}) {
+		t.Fatal("expected 25 m accuracy to be accepted")
+	}
+	if !gpsPointAccuracyAcceptable(gpsRoutePoint{}) {
+		t.Fatal("missing accuracy should remain accepted")
+	}
+}
