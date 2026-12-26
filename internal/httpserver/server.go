@@ -66,7 +66,7 @@ type pageResponse[T any] struct {
 	Page  storage.Page `json:"page"`
 }
 
-// New returns the HTTP handler for the HEX API.
+// UpdateManager provides release discovery, update status, and a fixed update request.
 type UpdateManager interface {
 	Check(context.Context) (updater.ReleaseInfo, error)
 	Status() (updater.Status, error)
