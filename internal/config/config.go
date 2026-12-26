@@ -69,6 +69,11 @@ func ValidateListenAddress(addr string) error {
 	if portText == "" {
 		return errors.New("port is required")
 	}
+	for _, digit := range portText {
+		if digit < '0' || digit > '9' {
+			return errors.New("port must contain decimal digits only")
+		}
+	}
 	port, err := strconv.Atoi(portText)
 	if err != nil || port < 1 || port > 65535 {
 		return errors.New("port must be an integer between 1 and 65535")
