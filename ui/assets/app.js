@@ -14,17 +14,17 @@
   };
 
   const profileForm = byId("profile-form");
-  let currentProfile = null;
+  let currentProfile = null;\n  let currentSettingsSection = "profile";\n  const setSettingsSection = (section) => {\n    currentSettingsSection = section === "connection" ? "connection" : "profile";\n    document.querySelectorAll("[data-settings-section]").forEach((panel) => { panel.hidden = panel.dataset.settingsSection !== currentSettingsSection; });\n    document.querySelectorAll("[data-settings-target]").forEach((tab) => { const active = tab.dataset.settingsTarget === currentSettingsSection; tab.classList.toggle("active", active); tab.setAttribute("aria-selected", String(active)); });\n  };
   const setAppView = (view) => {
     document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view || (section.id === "workout-detail-section" && section.dataset.open !== "true"); });
-    document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));
+    document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));\n    if (view === "settings") setSettingsSection(currentSettingsSection);
   };
   const showOnboardingProfile = () => {
     byId("intro-panel").hidden = true;
     byId("primary-nav").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     setAppView("settings");
-    byId("profile-panel").hidden = false;
+    byId("settings-nav").hidden = true;\n    byId("profile-panel").hidden = false;
     byId("token-settings-panel").hidden = true;
   };
   const showOnboardingConnect = () => {
@@ -51,7 +51,7 @@
     const value = byId(onboarding ? "onboarding-token-value" : "ingest-token-value");
     message.textContent = "Generating a new token…";
     try {
-      const response = await fetch("/api/ingest-token", { method: "POST", cache: "no-store" });
+      const actionButton = byId(onboarding ? "onboarding-create-token" : "create-ingest-token");\n      if (actionButton) actionButton.disabled = true;\n      const response = await fetch("/api/ingest-token", { method: "POST", cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Could not create ingest token.");
       value.textContent = "Authorization: Bearer " + payload.token;
@@ -105,7 +105,7 @@
       } finally { button.disabled = false; }
     });
   }
-  const initializeApp = async () => {
+  if (profileForm) {\n    profileForm.dataset.saved = "true";\n    profileForm.addEventListener("input", () => {\n      if (profileForm.dataset.saved === "true") byId("profile-message").textContent = "Unsaved changes";\n      profileForm.dataset.saved = "false";\n    });\n  }\n  const initializeApp = async () => {
     try {
       currentProfile = await requestJSON("/api/profile");
       byId("profile-name").value = currentProfile.name || "";
@@ -619,7 +619,7 @@
     }
   };
 
-  document.querySelectorAll("[data-view-target]").forEach((button) => {
+  document.querySelectorAll("[data-settings-target]").forEach((tab) => tab.addEventListener("click", () => { setSettingsSection(tab.dataset.settingsTarget); if (tab.dataset.settingsTarget === "connection") refreshIngestTokenStatus(); }));\n  document.querySelectorAll("[data-view-target]").forEach((button) => {
     button.addEventListener("click", () => { setAppView(button.dataset.viewTarget); if (button.dataset.viewTarget === "settings") refreshIngestTokenStatus(); });
   });
   byId("create-ingest-token").addEventListener("click", () => {
@@ -634,10 +634,10 @@
     byId("ingest-token-message").textContent = "Token revoked.";
     await refreshIngestTokenStatus();
   });
-  byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value").textContent, byId("ingest-token-message")));
-  byId("copy-ingest-endpoint").addEventListener("click", () => copyText(byId("ingest-endpoint").textContent, byId("ingest-token-message")));
-  byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value").textContent, byId("onboarding-token-message")));
-  byId("onboarding-copy-endpoint").addEventListener("click", () => copyText(byId("onboarding-ingest-endpoint").textContent, byId("onboarding-token-message")));
+  byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value").textContent, byId("ingest-token-value"), byId("ingest-token-message"), "Authorization header"));
+  byId("copy-ingest-endpoint").addEventListener("click", () => copyText(byId("ingest-endpoint").textContent, byId("ingest-endpoint"), byId("ingest-token-message"), "Ingestion URL"));
+  byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value").textContent, byId("onboarding-token-value"), byId("onboarding-token-message"), "Authorization header"));
+  byId("onboarding-copy-endpoint").addEventListener("click", () => copyText(byId("onboarding-ingest-endpoint").textContent, byId("onboarding-ingest-endpoint"), byId("onboarding-token-message"), "Ingestion URL"));
   byId("onboarding-create-token").addEventListener("click", () => createIngestToken(true));
   byId("onboarding-finish").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
   byId("onboarding-skip").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
