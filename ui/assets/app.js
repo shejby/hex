@@ -318,6 +318,7 @@
   let updateCheckResult = null;
   let updateRequestQueued = false;
   let updateInProgress = false;
+  let waitingForUpdateStart = false;
   const updateInProgressStates = new Set(["checking", "downloading", "verifying", "installing"]);
 
   const renderUpdateStatus = (status) => {
@@ -327,7 +328,12 @@
     message.textContent = status.message || status.state;
     const active = updateInProgressStates.has(status.state);
     updateInProgress = active;
-    if (active || status.state === "succeeded" || status.state === "failed") updateRequestQueued = false;
+    if (active) {
+      waitingForUpdateStart = false;
+      updateRequestQueued = false;
+    } else if (!waitingForUpdateStart && (status.state === "succeeded" || status.state === "failed")) {
+      updateRequestQueued = false;
+    }
     byId("apply-update").disabled = active || updateRequestQueued;
     byId("check-updates").disabled = active || updateRequestQueued;
     if (status.state === "succeeded") byId("apply-update").hidden = true;
@@ -345,11 +351,13 @@
   const pollUpdateStatus = async (attempt = 0, waitingForStart = false) => {
     try {
       const status = await requestJSON("/api/updates/status");
-      renderUpdateStatus(status);
-      if (updateInProgressStates.has(status.state) || (waitingForStart && status.state === "idle" && attempt < 20)) {
+      const active = updateInProgressStates.has(status.state);
+      if (active || !waitingForStart || attempt >= 20) renderUpdateStatus(status);
+      if (active || (waitingForStart && attempt < 20)) {
         updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
       } else {
-        if (waitingForStart && status.state === "idle") {
+        if (waitingForStart) {
+          waitingForUpdateStart = false;
           updateRequestQueued = false;
           byId("update-message").textContent = "The update request did not start. Check that the HEX update service is enabled.";
           byId("apply-update").disabled = false;
@@ -413,12 +421,14 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Could not queue update (HTTP " + response.status + ").");
       updateRequestQueued = true;
+      waitingForUpdateStart = true;
       byId("update-message").textContent = payload.message || "Update queued.";
       await pollUpdateStatus(0, true);
     } catch (error) {
       byId("update-message").textContent = error.message || "Could not queue update.";
       byId("update-message").classList.add("error");
       updateRequestQueued = false;
+      waitingForUpdateStart = false;
       button.disabled = false;
     }
   };
