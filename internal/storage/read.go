@@ -169,7 +169,7 @@ type RunningRecords struct {
 	FastestPaceSecondsKM   *float64
 	FastestPaceDate        string
 	LongestDurationSeconds *float64
-	LongestDurationDate   string
+	LongestDurationDate    string
 }
 
 // RunningRecords aggregates all-time running records in SQLite without paging
