@@ -329,6 +329,7 @@
     message.textContent = status.message || status.state;
     const active = updateInProgressStates.has(status.state);
     updateInProgress = active;
+    byId("update-progress").hidden = !active && !updateRequestQueued;
     if (active) {
       waitingForUpdateStart = false;
       updateRequestQueued = false;
