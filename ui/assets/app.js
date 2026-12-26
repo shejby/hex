@@ -338,12 +338,13 @@
     }
     byId("apply-update").disabled = active || updateRequestQueued;
     byId("check-updates").disabled = active || updateRequestQueued;
-    if (status.state === "succeeded") byId("apply-update").hidden = true;
     if (status.state === "succeeded") {
       byId("reload-after-update").hidden = false;
-      byId("update-message").textContent = "Update installed. Reload HEX to load the matching application version.";
       byId("update-installed-version").textContent = status.version || "Updated";
-      if (updateCheckResult) byId("update-latest-version").textContent = status.version || updateCheckResult.latest_version;
+      if (updateCheckResult && status.version === updateCheckResult.latest_version) {
+        byId("apply-update").hidden = true;
+        byId("update-message").textContent = "Update installed. Reload HEX to load the matching application version.";
+      }
     }
     if (status.state === "failed") {
       byId("update-message").textContent = "The update did not complete. Check the service journal for details; the installer attempts to restore the previous working binary and service unit.";
