@@ -52,14 +52,30 @@ The layout should make the active section clear and show only that section's pan
 
 ## Acceptance checklist
 
-- [ ] Settings has distinct Profile and HealthExport connection sections; only the selected section is visible.
-- [ ] Profile values load from the existing profile API and remain editable after onboarding.
-- [ ] Profile save feedback distinguishes saved, unsaved, saving, and error states.
-- [ ] Failed saves retain edits and can be retried.
-- [ ] Token status does not expose a secret.
-- [ ] Generate/rotate and revoke actions are guarded, have progress feedback, and refresh status.
-- [ ] Newly generated URL and header are selectable and have independent copy feedback.
-- [ ] Clipboard denial has a functional manual-copy fallback.
-- [ ] Onboarding and Settings use consistent token instructions and behavior.
-- [ ] Responsive and keyboard-accessible behavior is retained.
+- [x] Settings has distinct Profile and HealthExport connection sections; only the selected section is visible.
+- [x] Profile values load from the existing profile API and remain editable after onboarding.
+- [x] Profile save feedback distinguishes saved, unsaved, saving, and error states.
+- [x] Failed saves retain edits and can be retried.
+- [x] Token status does not expose a secret.
+- [x] Generate/rotate and revoke actions are guarded, have progress feedback, and refresh status.
+- [x] Newly generated URL and header are selectable and have independent copy feedback.
+- [x] Clipboard denial has a functional manual-copy fallback.
+- [x] Onboarding and Settings use consistent token instructions and behavior.
+- [x] Responsive and keyboard-accessible behavior is retained.
 - [ ] Tests use synthetic data only; no personal health data is added.
+
+
+## Navigation and direct links
+
+The selected application view is represented in the URL hash so the static UI can remain server-independent:
+
+- `#/overview`
+- `#/stats`
+- `#/workouts`
+- `#/import`
+- `#/settings/profile`
+- `#/settings/connection`
+
+Selecting a view or Settings section adds a browser-history entry. Back and forward restore the corresponding view and active Settings section. On initial load, HEX reads the URL and preserves it rather than forcing Overview. Unknown or empty routes fall back to Overview and are canonicalized.
+
+The one-time plaintext token is cleared from the visible UI when leaving the HealthExport connection section or Settings view. Returning to the section refreshes token status but cannot recover the old secret.

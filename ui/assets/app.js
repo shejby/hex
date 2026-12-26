@@ -23,7 +23,20 @@
     weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value),
     annual_milestone_km: Number(byId("goal-milestone").value)
   });
-  const setSettingsSection = (section) => {
+  const validViews = new Set(["overview", "stats", "workouts", "import", "settings"]);
+  const parseRoute = () => {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("/");
+    const view = parts[0];
+    if (!validViews.has(view)) return { view: "overview", section: "profile" };
+    return { view, section: view === "settings" && parts[1] === "connection" ? "connection" : "profile" };
+  };
+  const writeRoute = (route, replace = false) => {
+    const hash = route.view === "settings" ? "#/settings/" + (route.section || activeSettingsSection) : "#/" + route.view;
+    if (window.location.hash === hash) return;
+    if (replace) history.replaceState(null, "", hash);
+    else history.pushState(null, "", hash);
+  };
+  const setSettingsSection = (section, options = {}) => {
     activeSettingsSection = section === "connection" ? "connection" : "profile";
     document.querySelectorAll("[data-settings-section]").forEach((panel) => { panel.hidden = panel.dataset.settingsSection !== activeSettingsSection; });
     document.querySelectorAll("[data-settings-target]").forEach((button) => {
@@ -35,12 +48,29 @@
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
     } else refreshIngestTokenStatus();
+    if (options.syncUrl !== false) writeRoute({ view: "settings", section: activeSettingsSection }, options.replace === true);
   };
-  const setAppView = (view) => {
+  const setAppView = (view, options = {}) => {
+    if (!validViews.has(view)) view = "overview";
     document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view || (section.id === "workout-detail-section" && section.dataset.open !== "true"); });
-    document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));
-    if (view === "settings") setSettingsSection(activeSettingsSection);
+    document.querySelectorAll("[data-view-target]").forEach((button) => {
+      const active = button.dataset.viewTarget === view;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    });
+    if (view === "settings") setSettingsSection(activeSettingsSection, { syncUrl: false });
+    else if (activeSettingsSection === "connection") {
+      byId("ingest-token-output").hidden = true;
+      byId("ingest-token-value").textContent = "";
+    }
+    if (options.syncUrl !== false) writeRoute({ view, section: activeSettingsSection }, options.replace === true);
   };
+  const applyRoute = () => {
+    const route = parseRoute();
+    if (route.view === "settings") activeSettingsSection = route.section;
+    setAppView(route.view, { syncUrl: false });
+  };
+  window.addEventListener("popstate", applyRoute);
   const showOnboardingProfile = () => {
     byId("intro-panel").hidden = true;
     byId("primary-nav").hidden = true;
@@ -61,12 +91,14 @@
     byId("token-settings-panel").hidden = true;
     byId("onboarding-connect-panel").hidden = false;
   };
-  const showMainApp = () => {
+  const showMainApp = (route = parseRoute()) => {
     byId("intro-panel").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     byId("primary-nav").hidden = false;
     byId("settings-nav").hidden = false;
-    setAppView("overview");
+    if (route.view === "settings") activeSettingsSection = route.section;
+    setAppView(route.view, { syncUrl: false });
+    writeRoute(route, true);
   };
   const copyText = async (target, messageElement, label) => {
     const value = target.textContent.trim();
@@ -119,7 +151,9 @@
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Could not finish setup.");
     if (currentProfile) currentProfile.onboarding_complete = true;
-    showMainApp();
+    showMainApp({ view: "overview", section: "profile" });
+    byId("onboarding-token-output").hidden = true;
+    byId("onboarding-token-value").textContent = "";
     await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
