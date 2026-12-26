@@ -15,9 +15,31 @@
 
   const profileForm = byId("profile-form");
   let currentProfile = null;
+  let activeSettingsSection = "profile";
+  let profileSavedSnapshot = "";
+  const profileValues = () => JSON.stringify({
+    name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
+    timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
+    weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value),
+    annual_milestone_km: Number(byId("goal-milestone").value)
+  });
+  const setSettingsSection = (section) => {
+    activeSettingsSection = section === "connection" ? "connection" : "profile";
+    document.querySelectorAll("[data-settings-section]").forEach((panel) => { panel.hidden = panel.dataset.settingsSection !== activeSettingsSection; });
+    document.querySelectorAll("[data-settings-target]").forEach((button) => {
+      const active = button.dataset.settingsTarget === activeSettingsSection;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    });
+    if (activeSettingsSection !== "connection") {
+      byId("ingest-token-output").hidden = true;
+      byId("ingest-token-value").textContent = "";
+    } else refreshIngestTokenStatus();
+  };
   const setAppView = (view) => {
     document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view || (section.id === "workout-detail-section" && section.dataset.open !== "true"); });
     document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));
+    if (view === "settings") setSettingsSection(activeSettingsSection);
   };
   const showOnboardingProfile = () => {
     byId("intro-panel").hidden = true;
@@ -41,14 +63,29 @@
     byId("primary-nav").hidden = false;
     setAppView("overview");
   };
-  const copyText = async (value, messageElement) => {
-    try { await navigator.clipboard.writeText(value); messageElement.textContent = "Copied to clipboard."; }
-    catch (_error) { messageElement.textContent = "Copy was blocked by the browser. Select and copy the header manually."; }
+  const copyText = async (target, messageElement, label) => {
+    const value = target.textContent.trim();
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(value);
+      messageElement.textContent = label + " copied to clipboard.";
+    } catch (_error) {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      messageElement.textContent = label + " selected. Press " + (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl") + "+C to copy it manually.";
+    }
   };
   const createIngestToken = async (onboarding) => {
     const message = byId(onboarding ? "onboarding-token-message" : "ingest-token-message");
     const output = byId(onboarding ? "onboarding-token-output" : "ingest-token-output");
     const value = byId(onboarding ? "onboarding-token-value" : "ingest-token-value");
+    const actionButtons = onboarding ? [byId("onboarding-create-token"), byId("onboarding-finish")] : [byId("create-ingest-token"), byId("revoke-ingest-token")];
+    actionButtons.forEach((button) => { if (button) button.disabled = true; });
+    output.hidden = true;
+    value.textContent = "";
     message.textContent = "Generating a new token…";
     try {
       const response = await fetch("/api/ingest-token", { method: "POST", cache: "no-store" });
@@ -59,7 +96,9 @@
       output.hidden = false;
       message.textContent = "Copy this header into HealthExport now. HEX stores only its hash, so the secret cannot be shown again.";
       if (!onboarding) await refreshIngestTokenStatus();
-    } catch (error) { message.textContent = error.message || "Could not create ingest token."; }
+    } catch (error) {
+      message.textContent = error.message || "Could not create ingest token.";
+    } finally { actionButtons.forEach((button) => { if (button) button.disabled = false; }); }
   };
   const refreshIngestTokenStatus = async () => {
     try {
@@ -81,6 +120,8 @@
       event.preventDefault();
       const button = profileForm.querySelector("button[type=submit]");
       button.disabled = true;
+      byId("profile-message").textContent = "Saving profile…";
+      byId("profile-message").classList.remove("error");
       try {
         const response = await fetch("/api/profile", {
           method: "PUT", headers: { "Content-Type": "application/json" },
@@ -93,16 +134,25 @@
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Could not save profile.");
         currentProfile = payload;
+        profileSavedSnapshot = profileValues();
         if (!payload.onboarding_complete) {
           showOnboardingConnect();
           await createIngestToken(true);
         } else {
-          byId("profile-message").textContent = "Profile and running goals saved.";
+          byId("profile-message").textContent = "Saved · profile and running goals updated.";
+          byId("profile-message").classList.remove("error");
           await loadRunningSummary();
         }
       } catch (error) {
-        byId("profile-message").textContent = error.message || "Could not save profile.";
+        byId("profile-message").textContent = "Save failed · " + (error.message || "Could not save profile.");
+        byId("profile-message").classList.add("error");
       } finally { button.disabled = false; }
+    });
+    profileForm.addEventListener("input", () => {
+      if (profileSavedSnapshot && profileValues() !== profileSavedSnapshot) {
+        byId("profile-message").textContent = "Unsaved changes";
+        byId("profile-message").classList.remove("error");
+      } else if (profileSavedSnapshot) byId("profile-message").textContent = "Saved";
     });
   }
   const initializeApp = async () => {
@@ -115,6 +165,8 @@
       byId("goal-weekly").value = currentProfile.weekly_distance_goal_km;
       byId("goal-annual").value = currentProfile.annual_distance_goal_km;
       byId("goal-milestone").value = currentProfile.annual_milestone_km ?? 100;
+      profileSavedSnapshot = profileValues();
+      byId("profile-message").textContent = "Saved";
       byId("profile-title").textContent = currentProfile.name ? "Your profile" : "Make HEX yours";
       if (!currentProfile.onboarding_complete) {
         if (!currentProfile.name) { showOnboardingProfile(); return; }
@@ -684,7 +736,10 @@
   };
 
   document.querySelectorAll("[data-view-target]").forEach((button) => {
-    button.addEventListener("click", () => { setAppView(button.dataset.viewTarget); if (button.dataset.viewTarget === "settings") refreshIngestTokenStatus(); });
+    button.addEventListener("click", () => setAppView(button.dataset.viewTarget));
+  });
+  document.querySelectorAll("[data-settings-target]").forEach((button) => {
+    button.addEventListener("click", () => setSettingsSection(button.dataset.settingsTarget));
   });
   byId("create-ingest-token").addEventListener("click", () => {
     if (!window.confirm("Rotate the HealthExport token? The current token will stop working immediately. Update HealthExport with the new header after it is generated.")) return;
@@ -692,16 +747,29 @@
   });
   byId("revoke-ingest-token").addEventListener("click", async () => {
     if (!window.confirm("Revoke the active HealthExport token? Future uploads will fail until you create a new one.")) return;
-    const response = await fetch("/api/ingest-token", { method: "DELETE" });
-    if (!response.ok) { byId("ingest-token-message").textContent = "Could not revoke token."; return; }
-    byId("ingest-token-output").hidden = true;
-    byId("ingest-token-message").textContent = "Token revoked.";
-    await refreshIngestTokenStatus();
+    const revokeButton = byId("revoke-ingest-token");
+    revokeButton.disabled = true;
+    byId("create-ingest-token").disabled = true;
+    byId("ingest-token-message").textContent = "Revoking token…";
+    try {
+      const response = await fetch("/api/ingest-token", { method: "DELETE", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Could not revoke token.");
+      byId("ingest-token-output").hidden = true;
+      byId("ingest-token-value").textContent = "";
+      byId("ingest-token-message").textContent = "Token revoked. HealthExport uploads remain disconnected until a new token is generated.";
+      await refreshIngestTokenStatus();
+    } catch (error) {
+      byId("ingest-token-message").textContent = error.message || "Could not revoke token.";
+    } finally {
+      revokeButton.disabled = false;
+      byId("create-ingest-token").disabled = false;
+    }
   });
-  byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value").textContent, byId("ingest-token-message")));
-  byId("copy-ingest-endpoint").addEventListener("click", () => copyText(byId("ingest-endpoint").textContent, byId("ingest-token-message")));
-  byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value").textContent, byId("onboarding-token-message")));
-  byId("onboarding-copy-endpoint").addEventListener("click", () => copyText(byId("onboarding-ingest-endpoint").textContent, byId("onboarding-token-message")));
+  byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value"), byId("ingest-token-message"), "Authorization header"));
+  byId("copy-ingest-endpoint").addEventListener("click", () => copyText(byId("ingest-endpoint"), byId("ingest-token-message"), "Ingestion URL"));
+  byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value"), byId("onboarding-token-message"), "Authorization header"));
+  byId("onboarding-copy-endpoint").addEventListener("click", () => copyText(byId("onboarding-ingest-endpoint"), byId("onboarding-token-message"), "Ingestion URL"));
   byId("onboarding-create-token").addEventListener("click", () => createIngestToken(true));
   byId("onboarding-finish").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
   byId("onboarding-skip").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
