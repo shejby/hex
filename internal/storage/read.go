@@ -104,7 +104,13 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM workouts"+where, from, from, to, to).Scan(&total); err != nil {
 		return nil, Page{}, fmt.Errorf("count workouts: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json
+	rows, err := s.db.QueryContext(ctx, `SELECT id, source_name, source_workout_id, workout_type, start_date, end_date,
+		COALESCE(json_extract(payload_json, '$.display_name'), ''),
+		json_extract(payload_json, '$.distance'),
+		COALESCE(json_extract(payload_json, '$.distance_unit'), ''),
+		json_extract(payload_json, '$.duration'),
+		json_extract(payload_json, '$.energy'),
+		COALESCE(json_extract(payload_json, '$.energy_unit'), '')
 		FROM workouts`+where+` ORDER BY julianday(start_date) DESC, id DESC LIMIT ? OFFSET ?`, from, from, to, to, limit, offset)
 	if err != nil {
 		return nil, Page{}, fmt.Errorf("list workouts: %w", err)
@@ -114,16 +120,20 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 	items := make([]WorkoutSummary, 0)
 	for rows.Next() {
 		var item WorkoutSummary
-		var payload string
-		if err := rows.Scan(&item.ID, &item.SourceName, &item.SourceID, &item.Type, &item.StartDate, &item.EndDate, &payload); err != nil {
+		var distance, duration, energy sql.NullFloat64
+		if err := rows.Scan(&item.ID, &item.SourceName, &item.SourceID, &item.Type, &item.StartDate, &item.EndDate,
+			&item.DisplayName, &distance, &item.DistanceUnit, &duration, &energy, &item.EnergyUnit); err != nil {
 			return nil, Page{}, fmt.Errorf("scan workout: %w", err)
 		}
-		var workout healthimport.Workout
-		if err := json.Unmarshal([]byte(payload), &workout); err != nil {
-			return nil, Page{}, fmt.Errorf("decode stored workout: %w", err)
+		if distance.Valid {
+			item.Distance = &distance.Float64
 		}
-		item.DisplayName, item.Distance, item.DistanceUnit = workout.DisplayName, workout.Distance, workout.DistanceUnit
-		item.Duration, item.Energy, item.EnergyUnit = workout.Duration, workout.Energy, workout.EnergyUnit
+		if duration.Valid {
+			item.Duration = &duration.Float64
+		}
+		if energy.Valid {
+			item.Energy = &energy.Float64
+		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {

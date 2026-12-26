@@ -80,7 +80,7 @@ jobs:
             tar -czf "dist/hex-linux-${arch}.tar.gz" -C dist hex hex.service
             rm dist/hex dist/hex.service
           done
-          tar -czf "dist/hex-ui-${VERSION}.tar.gz" -C ui index.html assets/app.css assets/app.js
+          tar -czf "dist/hex-ui-${VERSION}.tar.gz" -C ui index.html assets/app.css assets/app.js assets/analytics.js
           install -m 0644 install.sh dist/hex-install.sh
           cd dist
           sha256sum hex-linux-*.tar.gz "hex-ui-${VERSION}.tar.gz" hex-install.sh > checksums.txt
