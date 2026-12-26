@@ -40,7 +40,9 @@ func (f *fakeProfileStore) GetProfile(context.Context) (storage.Profile, error) 
 }
 
 func (f *fakeProfileStore) UpdateProfile(_ context.Context, p storage.Profile) (storage.Profile, error) {
-	if f.err != nil { return storage.Profile{}, f.err }
+	if f.err != nil {
+		return storage.Profile{}, f.err
+	}
 	p.ID = 1
 	return p, nil
 }
