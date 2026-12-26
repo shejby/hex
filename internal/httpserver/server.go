@@ -87,6 +87,7 @@ func New(importer Importer) http.Handler {
 	mux.HandleFunc("GET /api/workouts", listWorkouts(reader))
 	mux.HandleFunc("GET /api/workouts/{id}", getWorkout(reader))
 	mux.HandleFunc("GET /api/running/summary", runningSummary(reader, profiles))
+	mux.HandleFunc("GET /api/running/records", runningRecords(reader))
 	return securityHeaders(mux)
 }
 
