@@ -32,8 +32,19 @@ type ProfileStore interface {
 	UpdateProfile(context.Context, storage.Profile) (storage.Profile, error)
 }
 
+type IngestTokenStore interface {
+	CreateIngestToken(context.Context, int64) (string, error)
+	HasIngestToken(context.Context, int64) (bool, error)
+	RevokeIngestToken(context.Context, int64) error
+	ResolveIngestToken(context.Context, string) (int64, error)
+}
+
+type ProfileImporter interface {
+	ImportForProfile(context.Context, int64, healthimport.Document) (storage.ImportResult, error)
+}
+
 type healthResponse struct {
-	Status string `json:"status"`
+	Status  string `json:"status"`
 	Service string `json:"service"`
 }
 
@@ -42,8 +53,8 @@ type errorResponse struct {
 }
 
 type pageResponse[T any] struct {
-	Items []T `json:"items"`
-	Page storage.Page `json:"page"`
+	Items []T          `json:"items"`
+	Page  storage.Page `json:"page"`
 }
 
 // New returns the HTTP handler for the HEX API.
@@ -52,6 +63,7 @@ func New(importer Importer) http.Handler {
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /metrics", metrics)
 	mux.HandleFunc("POST /api/imports", importDocument(importer))
+
 	reader, _ := importer.(Reader)
 	profiles, _ := importer.(ProfileStore)
 	tokens, _ := importer.(IngestTokenStore)
@@ -71,24 +83,42 @@ func New(importer Importer) http.Handler {
 
 func getProfile(profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if profiles == nil { writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable"); return }
+		if profiles == nil {
+			writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable")
+			return
+		}
 		profile, err := profiles.GetProfile(r.Context())
-		if err != nil { writeReadError(w, err); return }
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, profile)
 	}
 }
 
 func updateProfile(profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if profiles == nil { writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable"); return }
+		if profiles == nil {
+			writeError(w, http.StatusServiceUnavailable, "profile storage is unavailable")
+			return
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		var profile storage.Profile
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&profile); err != nil { writeError(w, http.StatusBadRequest, "invalid profile settings"); return }
-		if err := decoder.Decode(&struct{}{}); err != io.EOF { writeError(w, http.StatusBadRequest, "request must contain one JSON object"); return }
+		if err := decoder.Decode(&profile); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid profile settings")
+			return
+		}
+		if err := decoder.Decode(&struct{}{}); err != io.EOF {
+			writeError(w, http.StatusBadRequest, "request must contain one JSON object")
+			return
+		}
 		updated, err := profiles.UpdateProfile(r.Context(), profile)
-		if err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeJSON(w, http.StatusOK, updated)
 	}
 }
@@ -99,50 +129,88 @@ func health(w http.ResponseWriter, _ *http.Request) {
 
 func metrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	_, _ = fmt.Fprintf(w, "# HELP hex_build_info Build information for this HEX binary.\n"+"# TYPE hex_build_info gauge\n"+"hex_build_info{version=%s,commit=%s,build_time=%s} 1\n", strconv.Quote(buildinfo.Version), strconv.Quote(buildinfo.Commit), strconv.Quote(buildinfo.BuildTime))
+	_, _ = fmt.Fprintf(w,
+		"# HELP hex_build_info Build information for this HEX binary.\n"+
+			"# TYPE hex_build_info gauge\n"+
+			"hex_build_info{version=%s,commit=%s,build_time=%s} 1\n",
+		strconv.Quote(buildinfo.Version), strconv.Quote(buildinfo.Commit), strconv.Quote(buildinfo.BuildTime))
 }
 
 func importDocument(importer Importer) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if importer == nil { writeError(w, http.StatusServiceUnavailable, "import storage is unavailable"); return }
+		if importer == nil {
+			writeError(w, http.StatusServiceUnavailable, "import storage is unavailable")
+			return
+		}
 		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mediaType != "application/json" { writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json"); return }
+		if err != nil || mediaType != "application/json" {
+			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+			return
+		}
 		doc, err := healthimport.Decode(r.Body, maxImportBytes)
 		if err != nil {
-			if errors.Is(err, healthimport.ErrTooLarge) { writeError(w, http.StatusRequestEntityTooLarge, "health export exceeds the 16 MiB request limit"); return }
+			if errors.Is(err, healthimport.ErrTooLarge) {
+				writeError(w, http.StatusRequestEntityTooLarge, "health export exceeds the 16 MiB request limit")
+				return
+			}
 			writeError(w, http.StatusBadRequest, "invalid or unsupported health export")
 			return
 		}
 		result, err := importer.Import(r.Context(), doc)
-		if err != nil { writeError(w, http.StatusInternalServerError, "could not store health export"); return }
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not store health export")
+			return
+		}
 		status := http.StatusCreated
-		if result.Duplicate { status = http.StatusOK }
+		if result.Duplicate {
+			status = http.StatusOK
+		}
 		writeJSON(w, status, result)
 	}
 }
 
 func listImports(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		limit, offset, ok := pagination(w, r)
-		if !ok { return }
+		if !ok {
+			return
+		}
 		items, page, err := reader.ListImports(r.Context(), limit, offset)
-		if err != nil { writeReadError(w, err); return }
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, pageResponse[storage.ImportRecord]{Items: items, Page: page})
 	}
 }
 
 func listWorkouts(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		limit, offset, ok := pagination(w, r)
-		if !ok { return }
+		if !ok {
+			return
+		}
 		from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
 		items, page, err := reader.ListWorkouts(r.Context(), limit, offset, from, to)
 		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) { writeError(w, http.StatusRequestTimeout, "request cancelled"); return }
-			if errors.Is(err, storage.ErrInvalidFilter) { writeError(w, http.StatusBadRequest, err.Error()); return }
-			writeReadError(w, err); return
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				writeError(w, http.StatusRequestTimeout, "request cancelled")
+				return
+			}
+			if errors.Is(err, storage.ErrInvalidFilter) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			writeReadError(w, err)
+			return
 		}
 		writeJSON(w, http.StatusOK, pageResponse[storage.WorkoutSummary]{Items: items, Page: page})
 	}
@@ -150,12 +218,24 @@ func listWorkouts(reader Reader) http.HandlerFunc {
 
 func getWorkout(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if reader == nil { writeError(w, http.StatusServiceUnavailable, "read storage is unavailable"); return }
+		if reader == nil {
+			writeError(w, http.StatusServiceUnavailable, "read storage is unavailable")
+			return
+		}
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		if err != nil || id < 1 { writeError(w, http.StatusBadRequest, "workout id must be a positive integer"); return }
+		if err != nil || id < 1 {
+			writeError(w, http.StatusBadRequest, "workout id must be a positive integer")
+			return
+		}
 		item, err := reader.GetWorkout(r.Context(), id)
-		if errors.Is(err, storage.ErrNotFound) { writeError(w, http.StatusNotFound, "workout not found"); return }
-		if err != nil { writeReadError(w, err); return }
+		if errors.Is(err, storage.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "workout not found")
+			return
+		}
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
 		writeJSON(w, http.StatusOK, item)
 	}
 }
@@ -164,12 +244,18 @@ func pagination(w http.ResponseWriter, r *http.Request) (int, int, bool) {
 	limit, offset := 50, 0
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 1 || value > 100 { writeError(w, http.StatusBadRequest, "limit must be between 1 and 100"); return 0, 0, false }
+		if err != nil || value < 1 || value > 100 {
+			writeError(w, http.StatusBadRequest, "limit must be between 1 and 100")
+			return 0, 0, false
+		}
 		limit = value
 	}
 	if raw := r.URL.Query().Get("offset"); raw != "" {
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 0 || value > 1000000 { writeError(w, http.StatusBadRequest, "offset must be between 0 and 1000000"); return 0, 0, false }
+		if err != nil || value < 0 || value > 1000000 {
+			writeError(w, http.StatusBadRequest, "offset must be between 0 and 1000000")
+			return 0, 0, false
+		}
 		offset = value
 	}
 	return limit, offset, true
