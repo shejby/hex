@@ -58,10 +58,10 @@ hex_extract_release() {
   tar -tzf "$archive" | awk '
     { count=split($0, parts, "/"); if (parts[count] == "hex.service") print $0 }
   ' > "$service_list"
-  tar -tzf "$archive" | awk '$0 == "hex-update" { print $0 }' > "$helper_list"
-  tar -tzf "$archive" | awk '$0 == "hex-update.service" { print $0 }' > "$update_service_list"
-  tar -tzf "$archive" | awk '$0 == "hex-update.path" { print $0 }' > "$update_path_list"
-  tar -tzf "$archive" | awk '$0 == "hex-update-tmpfiles.conf" { print $0 }' > "$tmpfiles_list"
+  tar -tzf "$archive" | awk '{ count=split($0, parts, "/"); if (parts[count] == "hex-update") print $0 }' > "$helper_list"
+  tar -tzf "$archive" | awk '{ count=split($0, parts, "/"); if (parts[count] == "hex-update.service") print $0 }' > "$update_service_list"
+  tar -tzf "$archive" | awk '{ count=split($0, parts, "/"); if (parts[count] == "hex-update.path") print $0 }' > "$update_path_list"
+  tar -tzf "$archive" | awk '{ count=split($0, parts, "/"); if (parts[count] == "hex-update-tmpfiles.conf") print $0 }' > "$tmpfiles_list"
 
   mapfile -t binary_paths < "$binary_list"
   mapfile -t service_paths < "$service_list"
@@ -83,7 +83,7 @@ hex_extract_release() {
   HEX_EXTRACTED_UPDATE_SERVICE="${update_service_paths[0]}"
   HEX_EXTRACTED_UPDATE_PATH="${update_path_paths[0]}"
   HEX_EXTRACTED_UPDATE_TMPFILES="${tmpfiles_paths[0]}"
-  for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY"; do
+  for entry in "$HEX_EXTRACTED_BINARY_ENTRY" "$HEX_EXTRACTED_SERVICE_ENTRY" "$HEX_EXTRACTED_UPDATE_HELPER" "$HEX_EXTRACTED_UPDATE_SERVICE" "$HEX_EXTRACTED_UPDATE_PATH" "$HEX_EXTRACTED_UPDATE_TMPFILES"; do
     case "$entry" in
       /*|..|../*|*/..|*/../*)
         rm -rf "$tmp"
@@ -115,6 +115,10 @@ hex_extract_release() {
       return 1
     }
   done
+  HEX_EXTRACTED_UPDATE_HELPER="$destination/$HEX_EXTRACTED_UPDATE_HELPER"
+  HEX_EXTRACTED_UPDATE_SERVICE="$destination/$HEX_EXTRACTED_UPDATE_SERVICE"
+  HEX_EXTRACTED_UPDATE_PATH="$destination/$HEX_EXTRACTED_UPDATE_PATH"
+  HEX_EXTRACTED_UPDATE_TMPFILES="$destination/$HEX_EXTRACTED_UPDATE_TMPFILES"
   chmod 0755 "$HEX_EXTRACTED_BINARY" "$HEX_EXTRACTED_UPDATE_HELPER"
 }
 
