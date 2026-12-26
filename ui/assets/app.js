@@ -385,6 +385,7 @@
   const checkForUpdates = async () => {
     const button = byId("check-updates");
     button.disabled = true;
+    byId("update-message").classList.remove("error");
     byId("update-message").textContent = "Checking the official HEX release feed…";
     byId("update-release").hidden = true;
     byId("apply-update").hidden = true;
@@ -418,6 +419,8 @@
     if (!window.confirm("Install " + updateCheckResult.latest_version + " now? HEX will restart briefly. The existing installer verifies release checksums and rolls back a failed upgrade.")) return;
     const button = byId("apply-update");
     button.disabled = true;
+    byId("update-message").classList.remove("error");
+    byId("update-progress").hidden = false;
     byId("update-message").textContent = "Queueing the update…";
     try {
       const response = await fetch("/api/updates", { method: "POST", cache: "no-store" });
@@ -432,6 +435,7 @@
       byId("update-message").classList.add("error");
       updateRequestQueued = false;
       waitingForUpdateStart = false;
+      byId("update-progress").hidden = true;
       button.disabled = false;
     }
   };
