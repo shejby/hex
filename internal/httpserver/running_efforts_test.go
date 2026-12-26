@@ -106,7 +106,7 @@ func TestRunningEffortsKeepsRouteWithFifteenSecondGPSCadence(t *testing.T) {
 		route = append(route, gpsRoutePoint{
 			Latitude:  50 + float64(i)*0.0009,
 			Longitude: 14,
-			Timestamp: start.Add(time.Duration(i)*15*time.Second).Format(time.RFC3339Nano),
+			Timestamp: start.Add(time.Duration(i) * 15 * time.Second).Format(time.RFC3339Nano),
 		})
 	}
 	raw, err := json.Marshal(route)
