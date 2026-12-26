@@ -49,6 +49,9 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Show workout details.
 - [x] Add weekly running goals, streaks, and a four-week moving average.
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
+- [ ] Split Settings into focused Profile and HealthExport connection sections.
+- [ ] Improve profile save feedback and unsaved-change handling.
+- [ ] Improve one-time token reveal, copy fallback, rotation, and revocation UX.
 - [x] Publish the UI as a separate archive with the backend release version.
 
 ## 5. Reliable self-hosting
