@@ -80,8 +80,9 @@ jobs:
             tar -czf "dist/hex-linux-${arch}.tar.gz" -C dist hex hex.service
             rm dist/hex dist/hex.service
           done
+          tar -czf "dist/hex-ui-${VERSION}.tar.gz" -C ui index.html assets/app.css assets/app.js
           cd dist
-          sha256sum hex-linux-*.tar.gz > checksums.txt
+          sha256sum hex-linux-*.tar.gz "hex-ui-${VERSION}.tar.gz" > checksums.txt
 
       - name: Create and push version tag
         env:
@@ -110,4 +111,5 @@ jobs:
           files: |
             dist/hex-linux-amd64.tar.gz
             dist/hex-linux-arm64.tar.gz
+            dist/hex-ui-${{ steps.version.outputs.tag }}.tar.gz
             dist/checksums.txt

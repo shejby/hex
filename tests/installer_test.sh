@@ -43,6 +43,36 @@ if hex_wait_for_health "http://127.0.0.1:8080/healthz" 3; then
 fi
 pass "fail health check after retry limit"
 
+# UI archives are independently packaged and contain only the expected static files.
+mkdir -p "$TMP/ui-source/assets" "$TMP/ui-extracted"
+printf '<!doctype html>synthetic UI\n' > "$TMP/ui-source/index.html"
+printf 'body {}\n' > "$TMP/ui-source/assets/app.css"
+printf 'console.log("synthetic");\n' > "$TMP/ui-source/assets/app.js"
+tar -czf "$TMP/ui.tar.gz" -C "$TMP/ui-source" index.html assets/app.css assets/app.js
+hex_extract_ui "$TMP/ui.tar.gz" "$TMP/ui-extracted" || fail "extract valid UI archive"
+hex_install_ui_files "$TMP/ui-extracted" "$TMP/www/hex"
+cmp -s "$TMP/ui-source/index.html" "$TMP/www/hex/index.html" || fail "installed UI index"
+cmp -s "$TMP/ui-source/assets/app.css" "$TMP/www/hex/assets/app.css" || fail "installed UI stylesheet"
+cmp -s "$TMP/ui-source/assets/app.js" "$TMP/www/hex/assets/app.js" || fail "installed UI script"
+pass "extract and install separate UI archive"
+
+mkdir -p "$TMP/ui-bad"
+printf 'unexpected\n' > "$TMP/ui-bad/evil.txt"
+tar -czf "$TMP/ui-bad.tar.gz" -C "$TMP/ui-bad" evil.txt
+if hex_extract_ui "$TMP/ui-bad.tar.gz" "$TMP/ui-bad-out" 2>/dev/null; then
+  fail "reject UI archive with unexpected paths"
+fi
+pass "reject unexpected UI archive paths"
+
+hex_write_nginx_config "$TMP/nginx/sites-available/hex" "$TMP/nginx/sites-enabled/hex"
+[[ -s "$TMP/nginx/sites-available/hex" && -L "$TMP/nginx/sites-enabled/hex" ]] || fail "create Nginx site and enabled symlink"
+grep -Fq 'root /var/www/hex;' "$TMP/nginx/sites-available/hex" || fail "Nginx site static root"
+grep -Fq 'proxy_pass http://127.0.0.1:8080;' "$TMP/nginx/sites-available/hex" || fail "Nginx API proxy"
+printf '# user-managed Nginx configuration\n' > "$TMP/nginx/sites-available/hex"
+hex_write_nginx_config "$TMP/nginx/sites-available/hex" "$TMP/nginx/sites-enabled/hex"
+grep -Fxq '# user-managed Nginx configuration' "$TMP/nginx/sites-available/hex" || fail "preserve existing Nginx configuration"
+pass "create optional Nginx site without overwriting existing config"
+
 mkdir -p "$TMP/source" "$TMP/extracted-root" "$TMP/extracted-prefix" "$TMP/bin"
 printf '#!/bin/sh\necho synthetic-hex\n' > "$TMP/source/hex"
 printf '[Unit]\nDescription=Synthetic HEX test unit\n' > "$TMP/source/hex.service"

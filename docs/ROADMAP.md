@@ -34,17 +34,18 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 ## 3. Initial UI
 
-- [ ] Add a simple embedded web interface.
-- [ ] Show import history and status.
+- [x] Add a responsive static UI shell with HealthExport upload and service/build status.
+- [ ] Show import history and status from read APIs.
 - [ ] Show workout list and workout details.
 - [ ] Add basic weekly and time-series summaries.
-- [ ] Preserve a clean, responsive layout without a frontend build pipeline.
+- [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
+- [x] Publish the UI as a separate archive with the backend release version.
 
 ## 4. Reliable self-hosting
 
 - [ ] Add configuration validation and safe network defaults.
 - [x] Provide a systemd deployment and installer.
-- [ ] Document reverse-proxy setup.
+- [x] Document optional Nginx LAN setup and reverse-proxy configuration.
 - [ ] Document authentication requirements for remote access.
 - [ ] Add database and source-archive backup/restore procedures.
 - [ ] Add operational logging that excludes personal health data.

@@ -20,7 +20,8 @@ The first integration target is HealthExport JSON. The importer is transport-ind
 | Database | SQLite | Local, transactional, low operational overhead |
 | Frontend | HTML, CSS, vanilla JavaScript | Avoid a build system and unnecessary runtime dependencies |
 | Charts | Chart.js | Use only where charting adds value |
-| Assets and migrations | `go:embed` | Keep deployment to a single binary |
+| SQL migrations | `go:embed` | Keep schema migrations in the backend binary |
+| UI delivery | Version-matched static archive | Keep backend-only installs independent of Nginx |
 | Reverse proxy | Nginx (deployment choice) | TLS termination and access-control integration |
 
 Avoid microservices and background infrastructure until a concrete requirement justifies them.
@@ -97,7 +98,11 @@ The SQLite database and source archive are created with restrictive permissions.
 
 The data directory is configurable through `HEX_DATA_DIR`. It defaults to `./data`; under the systemd unit's `/opt/hex` working directory this resolves to `/opt/hex/data`.
 
-## Build metadata\n\nRelease builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.\n\n## Read API direction
+## Build metadata
+
+Release builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.
+
+## Read API direction
 
 - `GET /api/imports` — list import history.
 - `GET /api/workouts` — query normalized workouts.
@@ -106,7 +111,7 @@ Read APIs must not expose filesystem paths or secrets and should use bounded pag
 
 ## Frontend
 
-Serve the UI from the Go application. Keep the initial interface small:
+Serve the static UI from Nginx when the optional UI package is installed. Keep the backend independent of Nginx. The UI archive is versioned with the backend release and contains plain HTML, CSS, and JavaScript. The initial interface provides service/build status and HealthExport upload; workout history and charts wait for the read API.
 
 - import status and history;
 - workout list and detail;
@@ -131,6 +136,6 @@ These are project requirements, not optional cleanup tasks:
 
 ## Deployment
 
-The preferred deployment is a single Go binary managed by systemd, with SQLite on local persistent storage. A reverse proxy may provide TLS and an additional access-control layer. The service should bind to loopback or a trusted private interface by default.
+The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the loopback-only Go service. See [the Nginx deployment guide](deployment/nginx.md). The service should bind to loopback by default.
 
 Backups must include both the database and source archive, be access-controlled, and have a documented restore procedure.

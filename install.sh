@@ -6,6 +6,8 @@ BIN_DIR="$APP_DIR/bin"
 CONFIG_DIR="$APP_DIR/config"
 DATA_DIR="$APP_DIR/data"
 LOG_DIR="$APP_DIR/logs"
+UI_DIR="/var/www/hex"
+ADD_UI=0
 SERVICE_FILE="/etc/systemd/system/hex.service"
 REPO="shejby/hex"
 RELEASE_BASE="https://github.com/$REPO/releases/download"
@@ -18,6 +20,18 @@ SERVICE_WAS_ACTIVE=0
 HAD_BINARY=0
 HAD_SERVICE=0
 IS_UPGRADE=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --add-ui) ADD_UI=1 ;;
+    -h|--help)
+      printf "Usage: sudo bash install.sh [--add-ui]\n"
+      printf "  --add-ui  Also install the version-matched UI and configure Nginx.\n"
+      exit 0
+      ;;
+    *) printf "[hex-install] ERROR: Unknown argument: %s\n" "$arg" >&2; exit 2 ;;
+  esac
+done
 
 # Self-contained installer helpers: this script has no companion-file dependency.
 hex_extract_release() {
@@ -137,6 +151,101 @@ hex_restore_binary() {
   fi
 }
 
+
+hex_extract_ui() {
+  local archive="$1"
+  local destination="$2"
+  local entries entry
+  local -a paths
+  install -d -m 0700 "$destination"
+
+  entries="$(tar -tzf "$archive")" || return 1
+  while IFS= read -r entry; do
+    case "$entry" in
+      index.html|assets/app.css|assets/app.js) ;;
+      *) printf 'UI archive contains an unexpected path: %s\n' "$entry" >&2; return 1 ;;
+    esac
+  done <<< "$entries"
+
+  mapfile -t paths <<< "$entries"
+  if (( ${#paths[@]} != 3 )); then
+    printf "UI archive must contain exactly three files.\\n" >&2
+    return 1
+  fi
+  for required in index.html assets/app.css assets/app.js; do
+    if ! printf '%s\n' "${paths[@]}" | grep -Fxq "$required"; then
+      printf 'UI archive is missing required file: %s\n' "$required" >&2
+      return 1
+    fi
+  done
+
+  tar -xzf "$archive" -C "$destination" -- index.html assets/app.css assets/app.js
+  [[ -s "$destination/index.html" && -s "$destination/assets/app.css" && -s "$destination/assets/app.js" ]]
+}
+
+hex_install_ui_files() {
+  local source="$1"
+  local destination="$2"
+  [[ -s "$source/index.html" && -s "$source/assets/app.css" && -s "$source/assets/app.js" ]] || {
+    printf 'Extracted HEX UI is incomplete.\n' >&2
+    return 1
+  }
+  install -d -m 0755 "$destination" "$destination/assets"
+  install -m 0644 "$source/index.html" "$destination/index.html"
+  install -m 0644 "$source/assets/app.css" "$destination/assets/app.css"
+  install -m 0644 "$source/assets/app.js" "$destination/assets/app.js"
+}
+
+hex_write_nginx_config() {
+  local config_file="$1"
+  local enabled_link="$2"
+  install -d -m 0755 "$(dirname "$config_file")" "$(dirname "$enabled_link")"
+
+  if [[ ! -e "$config_file" && ! -L "$config_file" ]]; then
+    cat > "$config_file" <<'NGINX'
+server {
+    listen 80;
+    server_name hex.local;
+
+    root /var/www/hex;
+    index index.html;
+
+    client_max_body_size 16m;
+
+    location /api/ {
+        proxy_request_buffering off;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /healthz {
+        proxy_pass http://127.0.0.1:8080/healthz;
+    }
+
+    location = /metrics {
+        proxy_pass http://127.0.0.1:8080/metrics;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+NGINX
+    chmod 0644 "$config_file"
+  else
+    printf 'Keeping existing Nginx configuration: %s\n' "$config_file"
+  fi
+
+  if [[ ! -e "$enabled_link" && ! -L "$enabled_link" ]]; then
+    ln -s "$config_file" "$enabled_link"
+  else
+    printf 'Keeping existing Nginx enabled-site entry: %s\n' "$enabled_link"
+  fi
+}
 
 log() { printf '[hex-install] %s\n' "$*"; }
 die() { printf '[hex-install] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -272,6 +381,35 @@ if ! hex_wait_for_health http://127.0.0.1:8080/healthz 20; then
 fi
 
 log "HEX $RELEASE_VERSION installed successfully."
+
+if (( ADD_UI )); then
+  UI_ASSET="hex-ui-$RELEASE_VERSION.tar.gz"
+  UI_ARCHIVE="$TMP_DIR/$UI_ASSET"
+  log "Downloading matching HEX UI $RELEASE_VERSION..."
+  curl --fail --silent --show-error --location "$BASE_URL/$UI_ASSET" -o "$UI_ARCHIVE"
+  (
+    cd "$TMP_DIR"
+    grep -E "^[a-fA-F0-9]{64}[[:space:]]+\*?$UI_ASSET$" "$CHECKSUMS" > expected-ui-checksum.txt || die "No checksum entry for $UI_ASSET."
+    sha256sum --check --status expected-ui-checksum.txt || die "SHA-256 verification failed for $UI_ASSET."
+  )
+  UI_EXTRACT_DIR="$TMP_DIR/ui-extracted"
+  hex_extract_ui "$UI_ARCHIVE" "$UI_EXTRACT_DIR"
+  hex_install_ui_files "$UI_EXTRACT_DIR" "$UI_DIR"
+
+  log "Installing Nginx for the optional UI..."
+  apt-get install -y --no-install-recommends nginx
+  hex_write_nginx_config /etc/nginx/sites-available/hex /etc/nginx/sites-enabled/hex
+  nginx -t
+  systemctl enable nginx
+  if systemctl is-active --quiet nginx; then
+    systemctl reload nginx
+  else
+    systemctl start nginx
+  fi
+  log "UI installed in $UI_DIR; Nginx site is /etc/nginx/sites-available/hex"
+  log "Edit server_name in the Nginx site for your LAN hostname."
+fi
+
 log "Check status: systemctl status hex"
 log "Health endpoint: http://127.0.0.1:8080/healthz"
 log "Configuration: $ENV_FILE"
