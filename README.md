@@ -24,7 +24,7 @@ The goal is to make personal health data portable and useful without handing it 
 
 ## Status
 
-HEX accepts HealthExport full-export JSON through `POST /api/imports`, preserves exact source documents privately, and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, and individual workout details. The static UI currently supports upload and service/build status; the next UI milestone will add import history and workout browsing.
+HEX accepts HealthExport full-export JSON through `POST /api/imports`, preserves exact source documents privately, and indexes supported workouts in SQLite. The read API exposes paginated import history, filtered workout summaries, individual workout details, and a local running profile with editable goals. The static UI supports profile and running-goal settings, HealthExport upload, import history, filtered workout browsing, and individual workout details. Weekly and time-series running summaries are the next UI milestone.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
