@@ -1,9 +1,7 @@
 package httpserver
 
 import (
-	"context"
 	"net/http"
-	"time"
 
 	"github.com/shejby/hex/internal/storage"
 )
@@ -65,7 +63,3 @@ func calculateRunningRecords(workouts []storage.WorkoutSummary) runningRecordsRe
 	return result
 }
 
-// Keep the context parameter in the endpoint's dependency contract explicit for future
-// storage-backed aggregation without changing the public response shape.
-var _ = context.Background
-var _ = time.RFC3339
