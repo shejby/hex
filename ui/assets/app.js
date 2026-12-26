@@ -331,7 +331,6 @@
     message.textContent = status.message || status.state;
     const active = updateInProgressStates.has(status.state);
     updateInProgress = active;
-    byId("update-progress").hidden = !active && !updateRequestQueued;
     if (active) {
       waitingForUpdateStart = false;
       updateRequestQueued = false;
@@ -365,7 +364,6 @@
         if (waitingForStart) {
           waitingForUpdateStart = false;
           updateRequestQueued = false;
-          byId("update-progress").hidden = true;
           byId("update-message").textContent = "The update request did not start. Check that the HEX update service is enabled.";
           byId("apply-update").disabled = false;
         }
@@ -424,7 +422,6 @@
     const button = byId("apply-update");
     button.disabled = true;
     byId("update-message").classList.remove("error");
-    byId("update-progress").hidden = false;
     byId("update-message").textContent = "Queueing the update…";
     try {
       const response = await fetch("/api/updates", { method: "POST", cache: "no-store" });
@@ -439,7 +436,6 @@
       byId("update-message").classList.add("error");
       updateRequestQueued = false;
       waitingForUpdateStart = false;
-      byId("update-progress").hidden = true;
       button.disabled = false;
     }
   };
