@@ -110,7 +110,7 @@ func (s *Store) ListWorkouts(ctx context.Context, limit, offset int, from, to st
 		COALESCE(json_extract(payload_json, '$.distance_unit'), ''),
 		json_extract(payload_json, '$.duration'),
 		json_extract(payload_json, '$.energy'),
-		COALESCE(json_extract(payload_json, '$.energy_unit'), ''),
+		COALESCE(json_extract(payload_json, '$.energy_unit'), '')
 		FROM workouts`+where+` ORDER BY julianday(start_date) DESC, id DESC LIMIT ? OFFSET ?`, from, from, to, to, limit, offset)
 	if err != nil {
 		return nil, Page{}, fmt.Errorf("list workouts: %w", err)
