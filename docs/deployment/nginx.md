@@ -21,8 +21,10 @@ configuration and run `sudo nginx -t` before reloading after manual edits.
 
 Use the same standalone release installer for both fresh installations and
 upgrades. It updates the static UI automatically when the UI is already
-installed; pass `--no-ui` to skip that step. Updates are explicit shell
-operations and the web application cannot trigger privileged updates.
+installed; pass `--no-ui` to skip that step. Once the latest installer has
+installed the update agent, a user can also check for releases and request an
+update from **Settings → Updates**. That flow uses a fixed systemd helper and
+the same checksum-verifying installer; it does not expose arbitrary commands.
 
 The generated site uses `server_name hex.local`. Change that to a hostname
 resolved by your LAN DNS (or another name you use) and point it at the HEX
@@ -94,9 +96,10 @@ If the enabled-site link already exists, inspect it rather than replacing it.
 ## Network and security
 
 - Keep HEX bound to `127.0.0.1:8080`; Nginx is the LAN entry point.
-- The import API currently has no built-in authentication. Only make this site
-  reachable from a trusted LAN and restrict port 80 at your network firewall
-  as appropriate.
+- HEX APIs have no general built-in authentication. The same-origin check
+  on the in-app update request is a CSRF mitigation, not user authentication.
+  Only make this site reachable from a trusted LAN and restrict port 80 at your
+  network firewall as appropriate.
 - This example does not configure TLS, authentication, public access, or
   firewall rules. Add those at your own access layer before exposing HEX
   outside the trusted LAN.
