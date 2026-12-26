@@ -63,29 +63,32 @@ The parser and importer do not depend on the transport. A file upload and an API
 - Oversized document: `413 Request Entity Too Large`.
 - Storage failure: generic `500 Internal Server Error`; internal filesystem/database details are not returned.
 
-The response contains the import ID, SHA-256 digest, duplicate flag, and workout count. The service does not log request bodies or return health records, filesystem paths, or GPS data.
+The response contains the import ID, SHA-256 digest, duplicate flag, and workout count. The service does not log request bodies or return filesystem paths.
+
+### Read API
+
+All list endpoints return an `items` array and a `page` object containing `limit`, `offset`, and `total`. The default page size is 50; the maximum is 100.
+
+- `GET /api/imports?limit=50&offset=0` — newest imports first. Returns import metadata only, never archive paths or source contents.
+- `GET /api/workouts?limit=50&offset=0&from=<RFC3339>&to=<RFC3339>` — workouts ordered newest first. Date bounds are optional and inclusive, and apply to workout start time.
+- `GET /api/workouts/{id}` — one workout including its source-provided metric series, events, heart-rate data, and route.
+
+Invalid pagination or date bounds return `400 Bad Request`; missing workout IDs return `404 Not Found`. Read failures return a generic error without database details. The detail endpoint intentionally returns personal workout data, so it must remain behind the same access controls as imports.
 
 There is no built-in authentication yet. The default listener is loopback-only. Before binding to a network interface, protect every API route with an appropriately configured access-control layer.
 
-### Source preservation
+### Source preservation and idempotency
 
 Keep an exact copy of each accepted source document in a private data directory, keyed by a cryptographic digest. Store metadata about the import in SQLite. This supports auditability and future reprocessing.
 
-The archive and database are private runtime data. They must be outside the repository and excluded from backups or diagnostics that might be shared publicly.
-
-### Idempotency and overlapping exports
-
-- Identical source documents should not be processed as duplicate imports.
+- Identical source documents are recognized by digest.
 - Overlapping exports may contain records already seen in an earlier import.
-- Stable source identifiers should be used for record identity when the source provides them.
-- Updates to an existing record must be explicit and transactional.
-- Import history should record whether records were inserted, updated, skipped, or rejected.
-
-For overlapping exports, workouts are keyed by source name and source workout ID. A later accepted export updates the stored workout payload and time bounds while retaining the first import reference. Import history remains immutable.
+- Stable source identifiers are used for record identity.
+- Updates to an existing record are transactional; import history remains immutable.
 
 ## Storage layout
 
-Linux runtime layout (current installer):
+Linux runtime layout:
 
 ```text
 /opt/hex/data/
@@ -94,34 +97,17 @@ Linux runtime layout (current installer):
   backups/
 ```
 
-The SQLite database and source archive are created with restrictive permissions. The archive is content-addressed by SHA-256 and stores the exact accepted source bytes. The database records import metadata and normalized workout records. Identical source documents are recognized by digest and return the original import record.
-
-The data directory is configurable through `HEX_DATA_DIR`. It defaults to `./data`; under the systemd unit's `/opt/hex` working directory this resolves to `/opt/hex/data`.
+The database and source archive are private runtime data, outside the repository. The archive is content-addressed by SHA-256 and stores exact accepted source bytes.
 
 ## Build metadata
 
-Release builds inject the semantic version (from the release tag), source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge. Local builds default to `dev`, `unknown`, and `unknown`.
-
-## Read API direction
-
-- `GET /api/imports` — list import history.
-- `GET /api/workouts` — query normalized workouts.
-
-Read APIs must not expose filesystem paths or secrets and should use bounded pagination and date filters.
+Release builds inject semantic version, source commit SHA, and UTC build timestamp at link time. The binary prints these values with `--version`; `GET /metrics` exposes them as the Prometheus `hex_build_info` gauge.
 
 ## Frontend
 
-Serve the static UI from Nginx when the optional UI package is installed. Keep the backend independent of Nginx. The UI archive is versioned with the backend release and contains plain HTML, CSS, and JavaScript. The initial interface provides service/build status and HealthExport upload; workout history and charts wait for the read API.
-
-- import status and history;
-- workout list and detail;
-- basic time-series and weekly summaries.
-
-The UI must consume the same read APIs available to trusted clients. Avoid embedding personal data in static assets or build-time configuration.
+Serve the static UI from Nginx when the optional UI package is installed. The UI consumes the same read APIs available to trusted clients. Avoid embedding personal data in static assets or build-time configuration.
 
 ## Privacy and security requirements
-
-These are project requirements, not optional cleanup tasks:
 
 1. Real exports and derived personal data must never be committed.
 2. Public fixtures must be independently fabricated; never derive them from a real export.
@@ -136,6 +122,6 @@ These are project requirements, not optional cleanup tasks:
 
 ## Deployment
 
-The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the loopback-only Go service. See [the Nginx deployment guide](deployment/nginx.md). The service should bind to loopback by default.
+The backend is a single Go binary managed by systemd, with SQLite on local persistent storage. The UI is an optional, separately packaged static archive served by Nginx from `/var/www/hex`; the proxy forwards API, health, and metrics requests to the loopback-only Go service. See [the Nginx deployment guide](deployment/nginx.md).
 
 Backups must include both the database and source archive, be access-controlled, and have a documented restore procedure.
