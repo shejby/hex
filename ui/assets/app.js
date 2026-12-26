@@ -352,6 +352,7 @@
     try {
       const status = await requestJSON("/api/updates/status");
       const active = updateInProgressStates.has(status.state);
+      if (active) waitingForStart = false;
       if (active || !waitingForStart || attempt >= 20) renderUpdateStatus(status);
       if (active || (waitingForStart && attempt < 20)) {
         updatePollTimer = window.setTimeout(() => pollUpdateStatus(attempt + 1, waitingForStart), 2500);
