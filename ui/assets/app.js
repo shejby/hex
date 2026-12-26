@@ -44,11 +44,13 @@
       button.classList.toggle("active", active);
       if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
-    if (activeSettingsSection !== "connection") {
+    if (activeSettingsSection === "connection") {
+      refreshIngestTokenStatus();
+    } else {
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
-    } else if (activeSettingsSection === "connection") refreshIngestTokenStatus();
-    else loadUpdateStatus();
+      if (activeSettingsSection === "updates") loadUpdateStatus();
+    }
     if (options.syncUrl !== false) writeRoute({ view: "settings", section: activeSettingsSection }, options.replace === true);
   };
   const setAppView = (view, options = {}) => {
