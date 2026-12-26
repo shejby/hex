@@ -9,15 +9,11 @@ import (
 func TestProfileDefaultsAndUpdate(t *testing.T) {
 	root := t.TempDir()
 	store, err := Open(context.Background(), filepath.Join(root, "hex.db"), filepath.Join(root, "imports"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	defer store.Close()
 
 	p, err := store.GetProfile(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	if p.ID != 1 || p.ActivityFocus != "running" || p.DistanceUnit != "km" || p.WeeklyRunGoal != 3 || p.WeeklyDistanceGoalKM != 18 || p.AnnualDistanceGoalKM != 1000 {
 		t.Fatalf("unexpected defaults: %+v", p)
 	}
@@ -28,14 +24,10 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	p.WeeklyDistanceGoalKM = 25
 	p.AnnualDistanceGoalKM = 1200
 	updated, err := store.UpdateProfile(context.Background(), p)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 {
 		t.Fatalf("unexpected update: %+v", updated)
 	}
 	p.Timezone = "not/a-timezone"
-	if _, err := store.UpdateProfile(context.Background(), p); err == nil {
-		t.Fatal("expected invalid timezone")
-	}
+	if _, err := store.UpdateProfile(context.Background(), p); err == nil { t.Fatal("expected invalid timezone") }
 }
