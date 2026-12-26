@@ -44,7 +44,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 - [ ] Add configuration validation and safe network defaults.
 - [x] Provide a systemd deployment and installer.
-- [ ] Document reverse-proxy setup.
+- [x] Document optional Nginx LAN setup and reverse-proxy configuration.
 - [ ] Document authentication requirements for remote access.
 - [ ] Add database and source-archive backup/restore procedures.
 - [ ] Add operational logging that excludes personal health data.
