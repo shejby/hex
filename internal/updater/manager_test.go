@@ -100,6 +100,23 @@ func TestStatusDefaultsToIdleAndRejectsUnknownState(t *testing.T) {
 	}
 }
 
+func TestStatusMarksStaleUpdateAsFailed(t *testing.T) {
+	manager := NewManager("v1.0.0")
+	manager.statusFile = filepath.Join(t.TempDir(), "status.json")
+	stale := time.Now().Add(-31 * time.Minute).UTC().Format(time.RFC3339)
+	data := []byte(`{"state":"installing","updated_at":"` + stale + `"}`)
+	if err := os.WriteFile(manager.statusFile, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	status, err := manager.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.State != "failed" || !strings.Contains(status.Message, "stale") {
+		t.Fatalf("status = %+v", status)
+	}
+}
+
 func TestIsNewer(t *testing.T) {
 	tests := []struct {
 		latest, installed string
