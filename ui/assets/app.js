@@ -150,6 +150,8 @@
     if (!response.ok) throw new Error(payload.error || "Could not finish setup.");
     if (currentProfile) currentProfile.onboarding_complete = true;
     showMainApp({ view: "overview", section: "profile" });
+    byId("onboarding-token-output").hidden = true;
+    byId("onboarding-token-value").textContent = "";
     await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
