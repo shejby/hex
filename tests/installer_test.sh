@@ -65,12 +65,14 @@ mkdir -p "$TMP/ui-source/assets" "$TMP/ui-extracted"
 printf '<!doctype html>synthetic UI\n' > "$TMP/ui-source/index.html"
 printf 'body {}\n' > "$TMP/ui-source/assets/app.css"
 printf 'console.log("synthetic");\n' > "$TMP/ui-source/assets/app.js"
-tar -czf "$TMP/ui.tar.gz" -C "$TMP/ui-source" index.html assets/app.css assets/app.js
+printf 'console.log("analytics");\n' > "$TMP/ui-source/assets/analytics.js"
+tar -czf "$TMP/ui.tar.gz" -C "$TMP/ui-source" index.html assets/app.css assets/app.js assets/analytics.js
 hex_extract_ui "$TMP/ui.tar.gz" "$TMP/ui-extracted" || fail "extract valid UI archive"
 hex_install_ui_files "$TMP/ui-extracted" "$TMP/www/hex"
 cmp -s "$TMP/ui-source/index.html" "$TMP/www/hex/index.html" || fail "installed UI index"
 cmp -s "$TMP/ui-source/assets/app.css" "$TMP/www/hex/assets/app.css" || fail "installed UI stylesheet"
 cmp -s "$TMP/ui-source/assets/app.js" "$TMP/www/hex/assets/app.js" || fail "installed UI script"
+cmp -s "$TMP/ui-source/assets/analytics.js" "$TMP/www/hex/assets/analytics.js" || fail "installed analytics script"
 pass "extract and install separate UI archive"
 
 mkdir -p "$TMP/ui-bad"
