@@ -107,7 +107,7 @@ func newWithUpdateManager(importer Importer, updates UpdateManager) http.Handler
 	mux.HandleFunc("GET /api/running/records", runningRecords(reader))
 	mux.HandleFunc("GET /api/running/efforts", runningEfforts(reader))
 	mux.HandleFunc("GET /api/running/analytics", runningAnalytics(reader, profiles))
-	return securityHeaders(mux)
+	return requestLogging(securityHeaders(mux))
 }
 
 func getProfile(profiles ProfileStore) http.HandlerFunc {
