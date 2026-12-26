@@ -1,6 +1,8 @@
 package httpserver
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"sort"
 	"time"
@@ -41,6 +43,18 @@ func runningAnalytics(reader Reader, profiles ProfileStore) http.HandlerFunc {
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "profile timezone is invalid")
 			return
+		}
+		cache, cacheEnabled := reader.(interface {
+			GetRunningAnalyticsCache(context.Context, string) ([]byte, bool, error)
+			SetRunningAnalyticsCache(context.Context, string, []byte) error
+		})
+		if cacheEnabled {
+			if payload, found, cacheErr := cache.GetRunningAnalyticsCache(r.Context(), profile.Timezone); cacheErr == nil && found {
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload)
+				return
+			}
 		}
 		workouts, err := allWorkouts(r.Context(), reader, "")
 		if err != nil {
@@ -97,11 +111,17 @@ func runningAnalytics(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			monthPeriods = append(monthPeriods, summarizeRunningBucket(key, bucket))
 		}
 
-		writeJSON(w, http.StatusOK, runningAnalyticsResponse{
+		response := runningAnalyticsResponse{
 			Timezone: profile.Timezone,
 			Years:    yearPeriods,
 			Months:   monthPeriods,
-		})
+		}
+		if cacheEnabled {
+			if payload, marshalErr := json.Marshal(response); marshalErr == nil {
+				_ = cache.SetRunningAnalyticsCache(r.Context(), profile.Timezone, payload)
+			}
+		}
+		writeJSON(w, http.StatusOK, response)
 	}
 }
 

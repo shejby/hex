@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/shejby/hex/internal/storage"
@@ -20,6 +21,25 @@ func runningRecords(reader Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if reader == nil {
 			writeError(w, http.StatusServiceUnavailable, "running records storage is unavailable")
+			return
+		}
+		if aggregateReader, ok := reader.(interface {
+			RunningRecords(context.Context) (storage.RunningRecords, error)
+		}); ok {
+			records, err := aggregateReader.RunningRecords(r.Context())
+			if err != nil {
+				writeReadError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, runningRecordsResponse{
+				TotalRuns:             records.TotalRuns,
+				LongestDistanceKM:     records.LongestDistanceKM,
+				LongestDistanceDate:   records.LongestDistanceDate,
+				FastestPaceSecondsKM:  records.FastestPaceSecondsKM,
+				FastestPaceDate:       records.FastestPaceDate,
+				LongestDurationSecond: records.LongestDurationSeconds,
+				LongestDurationDate:   records.LongestDurationDate,
+			})
 			return
 		}
 		workouts, err := allWorkouts(r.Context(), reader, "")

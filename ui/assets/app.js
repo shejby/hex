@@ -74,7 +74,7 @@
     if (!response.ok) throw new Error(payload.error || "Could not finish setup.");
     if (currentProfile) currentProfile.onboarding_complete = true;
     showMainApp();
-    await Promise.all([loadRunningSummary(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
     profileForm.addEventListener("submit", async (event) => {
@@ -491,7 +491,7 @@
       showResult(message + " Import ID: " + payload.id + ".");
       state.imports.offset = 0;
       state.workouts.offset = 0;
-      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary()]);
+      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
@@ -559,32 +559,70 @@
       byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
       byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
       renderRunningChart(summary.weeks.slice(-12), factor, unit);
-      try {
-        const records = await requestJSON("/api/running/records");
-        byId("running-record-count").textContent = records.total_runs + " recorded runs";
-        byId("running-record-distance").textContent = records.longest_distance_km == null
-          ? "—" : formatNumber(records.longest_distance_km * factor, 2) + " " + unit;
-        byId("running-record-distance-date").textContent = records.longest_distance_date ? formatDate(records.longest_distance_date) : "No distance data";
-        if (records.fastest_pace_seconds_per_km == null) {
-          byId("running-record-pace").textContent = "—";
-          byId("running-record-pace-date").textContent = "No pace data";
-        } else {
-          const paceSeconds = Math.round(records.fastest_pace_seconds_per_km * (unit === "mi" ? 1.609344 : 1));
-          byId("running-record-pace").textContent = Math.floor(paceSeconds / 60) + ":" + String(paceSeconds % 60).padStart(2, "0") + " / " + unit;
-          byId("running-record-pace-date").textContent = formatDate(records.fastest_pace_date);
-        }
-        byId("running-record-duration").textContent = records.longest_duration_seconds == null
-          ? "—" : durationLabel(records.longest_duration_seconds);
-        byId("running-record-duration-date").textContent = records.longest_duration_date ? formatDate(records.longest_duration_date) : "No duration data";
-      } catch (_recordsError) {
-        byId("running-record-count").textContent = "All-time records are temporarily unavailable.";
-      }
       message.hidden = true;
       content.hidden = false;
     } catch (error) {
       content.hidden = true;
       message.textContent = error instanceof Error ? error.message : "Could not load running summary.";
       message.classList.add("error");
+    }
+  };
+
+  const loadRunningRecords = async () => {
+    try {
+      const [records, profile] = await Promise.all([
+        requestJSON("/api/running/records"),
+        requestJSON("/api/profile")
+      ]);
+      const unit = profile.distance_unit || "km";
+      const factor = unit === "mi" ? 1 / 1.609344 : 1;
+      byId("running-record-count").textContent = records.total_runs + " recorded runs";
+      byId("running-record-distance").textContent = records.longest_distance_km == null
+        ? "—" : formatNumber(records.longest_distance_km * factor, 2) + " " + unit;
+      byId("running-record-distance-date").textContent = records.longest_distance_date ? formatDate(records.longest_distance_date) : "No distance data";
+      if (records.fastest_pace_seconds_per_km == null) {
+        byId("running-record-pace").textContent = "—";
+        byId("running-record-pace-date").textContent = "No pace data";
+      } else {
+        const paceSeconds = Math.round(records.fastest_pace_seconds_per_km * (unit === "mi" ? 1.609344 : 1));
+        byId("running-record-pace").textContent = Math.floor(paceSeconds / 60) + ":" + String(paceSeconds % 60).padStart(2, "0") + " / " + unit;
+        byId("running-record-pace-date").textContent = formatDate(records.fastest_pace_date);
+      }
+      byId("running-record-duration").textContent = records.longest_duration_seconds == null
+        ? "—" : durationLabel(records.longest_duration_seconds);
+      byId("running-record-duration-date").textContent = records.longest_duration_date ? formatDate(records.longest_duration_date) : "No duration data";
+    } catch (_recordsError) {
+      byId("running-record-count").textContent = "All-time records are temporarily unavailable.";
+    }
+  };
+
+  const loadRunningEfforts = async () => {
+    const message = byId("running-efforts-message");
+    const wrap = byId("running-efforts-wrap");
+    const rows = byId("running-efforts-rows");
+    try {
+      const [efforts, profile] = await Promise.all([
+        requestJSON("/api/running/efforts"),
+        requestJSON("/api/profile")
+      ]);
+      const unit = profile.distance_unit || "km";
+      rows.replaceChildren();
+      for (const effort of efforts) {
+        const row = document.createElement("tr");
+        appendCell(row, effort.label);
+        appendCell(row, durationLabel(effort.duration_seconds), "numeric");
+        const paceSeconds = Math.round(effort.pace_seconds_per_km * (unit === "mi" ? 1.609344 : 1));
+        const pace = Math.floor(paceSeconds / 60) + ":" + String(paceSeconds % 60).padStart(2, "0") + " / " + unit;
+        appendCell(row, pace, "numeric");
+        appendCell(row, formatDate(effort.date));
+        rows.appendChild(row);
+      }
+      wrap.hidden = efforts.length === 0;
+      message.hidden = efforts.length > 0;
+      if (efforts.length === 0) message.textContent = "No complete GPS efforts found yet. Routes need timestamped location samples.";
+    } catch (_error) {
+      wrap.hidden = true;
+      message.textContent = "Best efforts are temporarily unavailable.";
     }
   };
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/shejby/hex/internal/healthimport"
@@ -159,6 +160,218 @@ func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error)
 	detail.DisplayName, detail.Distance, detail.DistanceUnit = detail.Workout.DisplayName, detail.Workout.Distance, detail.Workout.DistanceUnit
 	detail.Duration, detail.Energy, detail.EnergyUnit = detail.Workout.Duration, detail.Workout.Energy, detail.Workout.EnergyUnit
 	return detail, nil
+}
+
+type RunningRecords struct {
+	TotalRuns              int
+	LongestDistanceKM      *float64
+	LongestDistanceDate    string
+	FastestPaceSecondsKM   *float64
+	FastestPaceDate        string
+	LongestDurationSeconds *float64
+	LongestDurationDate    string
+}
+
+// RunningRecords aggregates all-time running records in SQLite without paging
+// every workout into the application.
+func (s *Store) RunningRecords(ctx context.Context) (RunningRecords, error) {
+	const query = `WITH running AS (
+		SELECT start_date,
+			CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))
+				WHEN 'm' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'meter' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'meters' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'metre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'metres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) / 1000.0
+				WHEN 'mi' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'mile' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'miles' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) * 1.609344
+				WHEN 'km' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometer' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometers' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				WHEN 'kilometres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
+				ELSE 0 END AS distance_km,
+			CAST(json_extract(payload_json, '$.duration') AS REAL) AS duration
+		FROM workouts
+		WHERE lower(trim(workout_type)) = 'running'
+			OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning'
+	)
+	SELECT
+		(SELECT COUNT(*) FROM running),
+		(SELECT distance_km FROM running WHERE distance_km > 0 ORDER BY distance_km DESC, start_date ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE distance_km > 0 ORDER BY distance_km DESC, start_date ASC LIMIT 1),
+		(SELECT duration / distance_km FROM running WHERE distance_km > 0 AND duration > 0 ORDER BY duration / distance_km ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE distance_km > 0 AND duration > 0 ORDER BY duration / distance_km ASC LIMIT 1),
+		(SELECT duration FROM running WHERE duration > 0 ORDER BY duration DESC, start_date ASC LIMIT 1),
+		(SELECT start_date FROM running WHERE duration > 0 ORDER BY duration DESC, start_date ASC LIMIT 1)`
+	var result RunningRecords
+	var longestDistance, fastestPace, longestDuration sql.NullFloat64
+	var longestDate, fastestDate, durationDate sql.NullString
+	err := s.db.QueryRowContext(ctx, query).Scan(&result.TotalRuns, &longestDistance, &longestDate, &fastestPace, &fastestDate, &longestDuration, &durationDate)
+	if err != nil {
+		return RunningRecords{}, fmt.Errorf("aggregate running records: %w", err)
+	}
+	if longestDistance.Valid {
+		result.LongestDistanceKM = &longestDistance.Float64
+	}
+	if longestDate.Valid {
+		result.LongestDistanceDate = longestDate.String
+	}
+	if fastestPace.Valid {
+		result.FastestPaceSecondsKM = &fastestPace.Float64
+	}
+	if fastestDate.Valid {
+		result.FastestPaceDate = fastestDate.String
+	}
+	if longestDuration.Valid {
+		result.LongestDurationSeconds = &longestDuration.Float64
+	}
+	if durationDate.Valid {
+		result.LongestDurationDate = durationDate.String
+	}
+	return result, nil
+}
+
+func (s *Store) GetRunningAnalyticsCache(ctx context.Context, timezone string) ([]byte, bool, error) {
+	var payload string
+	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_analytics_cache WHERE id = 1 AND timezone = ?", timezone).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read running analytics cache: %w", err)
+	}
+	return []byte(payload), true, nil
+}
+
+func (s *Store) SetRunningAnalyticsCache(ctx context.Context, timezone string, payload []byte) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO running_analytics_cache(id, timezone, payload_json, updated_at)
+		VALUES(1, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET timezone = excluded.timezone,
+			payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
+		timezone, string(payload), time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("write running analytics cache: %w", err)
+	}
+	return nil
+}
+
+type RunningWeekRange struct {
+	Key   string
+	Start string
+	End   string
+}
+
+type RunningWeekAggregate struct {
+	Key        string
+	Runs       int
+	DistanceKM float64
+}
+
+// AggregateRunningWeeks performs the recent running rollup in SQLite. The
+// caller supplies timezone-aware week boundaries so DST and profile timezone
+// rules remain handled by Go's IANA timezone database.
+func (s *Store) AggregateRunningWeeks(ctx context.Context, ranges []RunningWeekRange) ([]RunningWeekAggregate, error) {
+	if len(ranges) == 0 {
+		return []RunningWeekAggregate{}, nil
+	}
+	var query strings.Builder
+	query.WriteString("WITH running AS (SELECT start_date, CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))")
+	units := map[string]string{
+		"m": "/ 1000.0", "meter": "/ 1000.0", "meters": "/ 1000.0", "metre": "/ 1000.0", "metres": "/ 1000.0",
+		"mi": "* 1.609344", "mile": "* 1.609344", "miles": "* 1.609344",
+		"km": "", "kilometer": "", "kilometers": "", "kilometre": "", "kilometres": "",
+	}
+	for unit, conversion := range units {
+		query.WriteString(" WHEN '" + unit + "' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) " + conversion)
+	}
+	query.WriteString(" ELSE 0 END AS distance_km FROM workouts WHERE lower(trim(workout_type)) = 'running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning'), buckets AS (SELECT CASE")
+	args := make([]any, 0, len(ranges)*3+2)
+	for _, item := range ranges {
+		query.WriteString(" WHEN julianday(start_date) >= julianday(?) AND julianday(start_date) < julianday(?) THEN ?")
+		args = append(args, item.Start, item.End, item.Key)
+	}
+	query.WriteString(" ELSE '' END AS week_key, distance_km FROM running WHERE julianday(start_date) >= julianday(?) AND julianday(start_date) < julianday(?)) SELECT week_key, COUNT(*), COALESCE(SUM(distance_km), 0) FROM buckets WHERE week_key <> '' GROUP BY week_key")
+	args = append(args, ranges[0].Start, ranges[len(ranges)-1].End)
+	rows, err := s.db.QueryContext(ctx, query.String(), args...)
+	if err != nil {
+		return nil, fmt.Errorf("aggregate running weeks: %w", err)
+	}
+	defer rows.Close()
+	result := make([]RunningWeekAggregate, 0, len(ranges))
+	for rows.Next() {
+		var item RunningWeekAggregate
+		if err := rows.Scan(&item.Key, &item.Runs, &item.DistanceKM); err != nil {
+			return nil, fmt.Errorf("scan running week aggregate: %w", err)
+		}
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate running week aggregates: %w", err)
+	}
+	return result, nil
+}
+
+type RunningRoute struct {
+	WorkoutID int64
+	StartDate string
+	RouteJSON []byte
+}
+
+// ListRunningRoutes reads only the route payload for running workouts. It
+// deliberately avoids decoding unrelated heart-rate and metric histories.
+func (s *Store) ListRunningRoutes(ctx context.Context) ([]RunningRoute, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, start_date, json_extract(payload_json, '$.route')
+		FROM workouts
+		WHERE (lower(trim(workout_type)) = 'running'
+			OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning')
+			AND json_type(payload_json, '$.route') = 'array'
+		ORDER BY start_date ASC, id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("list running routes: %w", err)
+	}
+	defer rows.Close()
+	routes := make([]RunningRoute, 0)
+	for rows.Next() {
+		var item RunningRoute
+		var route sql.NullString
+		if err := rows.Scan(&item.WorkoutID, &item.StartDate, &route); err != nil {
+			return nil, fmt.Errorf("scan running route: %w", err)
+		}
+		if route.Valid && route.String != "" && route.String != "[]" {
+			item.RouteJSON = []byte(route.String)
+			routes = append(routes, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate running routes: %w", err)
+	}
+	return routes, nil
+}
+
+func (s *Store) GetRunningEffortsCache(ctx context.Context) ([]byte, bool, error) {
+	var payload string
+	err := s.db.QueryRowContext(ctx, "SELECT payload_json FROM running_efforts_cache WHERE id = 1").Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read running efforts cache: %w", err)
+	}
+	return []byte(payload), true, nil
+}
+
+func (s *Store) SetRunningEffortsCache(ctx context.Context, payload []byte) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO running_efforts_cache(id, payload_json, updated_at)
+		VALUES(1, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json,
+			updated_at = excluded.updated_at`,
+		string(payload), time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("write running efforts cache: %w", err)
+	}
+	return nil
 }
 
 func validatePage(limit, offset int) error {

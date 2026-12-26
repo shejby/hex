@@ -52,31 +52,54 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 
 		currentStart := weekStart(time.Now().In(location))
 		firstStart := currentStart.AddDate(0, 0, -7*(runningSummaryWeeks-1))
-		workouts, err := allWorkouts(r.Context(), reader, firstStart.Format(time.RFC3339))
-		if err != nil {
-			writeReadError(w, err)
-			return
-		}
-
 		byWeek := make(map[string]*runningWeek, runningSummaryWeeks)
 		weeks := make([]runningWeek, 0, runningSummaryWeeks)
+		ranges := make([]storage.RunningWeekRange, 0, runningSummaryWeeks)
 		for i := 0; i < runningSummaryWeeks; i++ {
-			key := firstStart.AddDate(0, 0, 7*i).Format("2006-01-02")
+			start := firstStart.AddDate(0, 0, 7*i)
+			end := start.AddDate(0, 0, 7)
+			key := start.Format("2006-01-02")
 			byWeek[key] = &runningWeek{StartDate: key}
 			weeks = append(weeks, *byWeek[key])
+			ranges = append(ranges, storage.RunningWeekRange{
+				Key:   key,
+				Start: start.Format(time.RFC3339),
+				End:   end.Format(time.RFC3339),
+			})
 		}
-		for _, workout := range workouts {
-			if !isRunning(workout.Type) {
-				continue
+		if aggregateReader, ok := reader.(interface {
+			AggregateRunningWeeks(context.Context, []storage.RunningWeekRange) ([]storage.RunningWeekAggregate, error)
+		}); ok {
+			aggregates, aggregateErr := aggregateReader.AggregateRunningWeeks(r.Context(), ranges)
+			if aggregateErr != nil {
+				writeReadError(w, aggregateErr)
+				return
 			}
-			start, parseErr := time.Parse(time.RFC3339Nano, workout.StartDate)
-			if parseErr != nil || start.Before(firstStart) {
-				continue
+			for _, aggregate := range aggregates {
+				if bucket := byWeek[aggregate.Key]; bucket != nil {
+					bucket.Runs = aggregate.Runs
+					bucket.DistanceKM = aggregate.DistanceKM
+				}
 			}
-			key := weekStart(start.In(location)).Format("2006-01-02")
-			if bucket := byWeek[key]; bucket != nil {
-				bucket.Runs++
-				bucket.DistanceKM += distanceKM(workout.Distance, workout.DistanceUnit)
+		} else {
+			workouts, listErr := allWorkouts(r.Context(), reader, firstStart.Format(time.RFC3339))
+			if listErr != nil {
+				writeReadError(w, listErr)
+				return
+			}
+			for _, workout := range workouts {
+				if !isRunning(workout.Type) {
+					continue
+				}
+				start, parseErr := time.Parse(time.RFC3339Nano, workout.StartDate)
+				if parseErr != nil || start.Before(firstStart) {
+					continue
+				}
+				key := weekStart(start.In(location)).Format("2006-01-02")
+				if bucket := byWeek[key]; bucket != nil {
+					bucket.Runs++
+					bucket.DistanceKM += distanceKM(workout.Distance, workout.DistanceUnit)
+				}
 			}
 		}
 
