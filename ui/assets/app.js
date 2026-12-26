@@ -173,6 +173,28 @@
     return payload;
   };
 
+  const uploadFile = (file, onProgress) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/imports");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) onProgress(event.loaded, event.total);
+    });
+    xhr.addEventListener("load", () => {
+      let payload = {};
+      try { payload = JSON.parse(xhr.responseText || "{}"); }
+      catch (_error) { reject(new Error("HEX returned an unreadable import response.")); return; }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(payload.error || "Import failed with HTTP " + xhr.status));
+        return;
+      }
+      resolve(payload);
+    });
+    xhr.addEventListener("error", () => reject(new Error("Network error while uploading the export.")));
+    xhr.addEventListener("abort", () => reject(new Error("Upload was interrupted.")));
+    xhr.send(file);
+  });
+
   const refreshVersion = async () => {
     try {
       const response = await fetch("/metrics", { cache: "no-store" });
@@ -431,13 +453,21 @@
     importButton.textContent = "Importing…";
     showResult("Uploading and validating the export. Keep this page open…");
     try {
-      const response = await fetch("/api/imports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: file
+      const progress = byId("import-progress");
+      const progressLabel = byId("import-progress-label");
+      byId("import-progress-wrap").hidden = false;
+      progress.hidden = false;
+      progress.value = 0;
+      progressLabel.textContent = "Uploading… 0%";
+      const payload = await uploadFile(file, (loaded, total) => {
+        const percent = Math.min(100, Math.round(loaded / total * 100));
+        progress.value = percent;
+        progressLabel.textContent = percent >= 100
+          ? "Upload sent · waiting for HEX to finish indexing…"
+          : "Uploading… " + percent + "%";
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Import failed with HTTP " + response.status);
+      progress.value = 100;
+      progressLabel.textContent = "Import complete.";
       const message = payload.duplicate
         ? "This exact export was already imported. No duplicate import was created."
         : "Import accepted. HEX stored the source export and indexed " + payload.workout_count + " workout(s).";

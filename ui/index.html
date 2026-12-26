@@ -92,6 +92,10 @@
             <button id="import-button" type="submit" disabled>Import export <span aria-hidden="true">→</span></button>
           </div>
         </form>
+        <div class="upload-progress" id="import-progress-wrap" hidden>
+          <progress id="import-progress" max="100" value="0" aria-label="Upload progress"></progress>
+          <span id="import-progress-label" class="privacy-note" role="status" aria-live="polite"></span>
+        </div>
         <div id="import-result" class="result" role="status" aria-live="polite" hidden></div>
       </section>
 
