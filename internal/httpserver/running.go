@@ -62,9 +62,9 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			byWeek[key] = &runningWeek{StartDate: key}
 			weeks = append(weeks, *byWeek[key])
 			ranges = append(ranges, storage.RunningWeekRange{
-				Key: key,
+				Key:   key,
 				Start: start.Format(time.RFC3339),
-				End: end.Format(time.RFC3339),
+				End:   end.Format(time.RFC3339),
 			})
 		}
 		if aggregateReader, ok := reader.(interface {
