@@ -92,7 +92,7 @@ func currentProfile(w http.ResponseWriter, r *http.Request, profiles ProfileStor
 	return profile, true
 }
 
-func ingestDocument(tokens IngestTokenStore, importer ProfileImporter) http.HandlerFunc {
+func ingestDocument(tokens IngestTokenStore, importer ProfileImporter, reader Reader, profiles ProfileStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if tokens == nil || importer == nil {
 			writeError(w, http.StatusServiceUnavailable, "authenticated ingestion is unavailable")
@@ -117,6 +117,9 @@ func ingestDocument(tokens IngestTokenStore, importer ProfileImporter) http.Hand
 		}
 		if streaming, ok := any(importer).(StreamingImporter); ok {
 			result, err := streaming.ImportReader(r.Context(), profileID, r.Body, maxImportBytes)
+			if err == nil && !result.Duplicate {
+				_ = precomputeRunningCaches(r.Context(), reader, profiles)
+			}
 			writeImportResponse(w, result, err)
 			return
 		}
@@ -126,6 +129,9 @@ func ingestDocument(tokens IngestTokenStore, importer ProfileImporter) http.Hand
 			return
 		}
 		result, err := importer.ImportForProfile(r.Context(), profileID, doc)
+		if err == nil && !result.Duplicate {
+			_ = precomputeRunningCaches(r.Context(), reader, profiles)
+		}
 		writeImportResponse(w, result, err)
 	}
 }
