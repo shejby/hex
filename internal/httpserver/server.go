@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
+	"strconv"
 
+	"github.com/shejby/hex/internal/buildinfo"
 	"github.com/shejby/hex/internal/healthimport"
 	"github.com/shejby/hex/internal/storage"
 )
@@ -30,6 +33,7 @@ type errorResponse struct {
 func New(importer Importer) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health)
+	mux.HandleFunc("GET /metrics", metrics)
 	mux.HandleFunc("POST /api/imports", importDocument(importer))
 	return securityHeaders(mux)
 }
@@ -39,6 +43,20 @@ func health(w http.ResponseWriter, _ *http.Request) {
 		Status:  "ok",
 		Service: "hex",
 	})
+}
+
+// metrics exposes build metadata in Prometheus text exposition format.
+func metrics(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	_, _ = fmt.Fprintf(
+		w,
+		"# HELP hex_build_info Build information for this HEX binary.\n"+
+			"# TYPE hex_build_info gauge\n"+
+			"hex_build_info{version=%s,commit=%s,build_time=%s} 1\n",
+		strconv.Quote(buildinfo.Version),
+		strconv.Quote(buildinfo.Commit),
+		strconv.Quote(buildinfo.BuildTime),
+	)
 }
 
 func importDocument(importer Importer) http.HandlerFunc {
