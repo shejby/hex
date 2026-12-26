@@ -70,6 +70,18 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "running route storage is unavailable")
 			return
 		}
+		cache, cacheEnabled := reader.(interface {
+			GetRunningEffortsCache(context.Context) ([]byte, bool, error)
+			SetRunningEffortsCache(context.Context, []byte) error
+		})
+		if cacheEnabled {
+			if payload, found, cacheErr := cache.GetRunningEffortsCache(r.Context()); cacheErr == nil && found {
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload)
+				return
+			}
+		}
 		routes, err := routeReader.ListRunningRoutes(r.Context())
 		if err != nil {
 			writeReadError(w, err)
@@ -126,6 +138,11 @@ func runningEfforts(reader Reader) http.HandlerFunc {
 				Date: best[i].date,
 				WorkoutID: best[i].workoutID,
 			})
+		}
+		if cacheEnabled {
+			if payload, marshalErr := json.Marshal(response); marshalErr == nil {
+				_ = cache.SetRunningEffortsCache(r.Context(), payload)
+			}
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
