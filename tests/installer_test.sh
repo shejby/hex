@@ -3,6 +3,19 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
+
+bash -n "$ROOT/install.sh" "$ROOT/deploy/hex-update" || {
+  printf 'FAIL: installer or updater has invalid Bash syntax\n' >&2
+  exit 1
+}
+grep -Fq 'hex-update' "$ROOT/.github/workflows/release.yml" || {
+  printf 'FAIL: release workflow must publish the updater helper\n' >&2
+  exit 1
+}
+grep -Fq 'install -o root -g root -m 0755 "$UPDATE_HELPER" /usr/local/bin/hex-update' "$ROOT/install.sh" || {
+  printf 'FAIL: installer must install the verified updater helper\n' >&2
+  exit 1
+}
 trap 'rm -rf "$TMP"' EXIT
 
 # Load the actual helper functions from the single-file installer without
