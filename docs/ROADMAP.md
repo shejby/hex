@@ -44,7 +44,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Add a responsive static UI shell with HealthExport upload and service/build status.
 - [x] Show import history and status from read APIs.
 - [x] Show a date-filterable, paginated workout list.
-- [ ] Show workout details.
+- [x] Show workout details.
 - [ ] Add basic weekly and time-series summaries.
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
 - [x] Publish the UI as a separate archive with the backend release version.
