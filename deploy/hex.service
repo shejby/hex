@@ -23,7 +23,7 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 LockPersonality=true
 RestrictSUIDSGID=true
-ReadWritePaths=/opt/hex/data
+ReadWritePaths=/opt/hex/data /run/hex-update
 
 [Install]
 WantedBy=multi-user.target
