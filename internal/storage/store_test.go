@@ -93,6 +93,9 @@ func TestOpenRejectsWorldAccessibleStorageDirectory(t *testing.T) {
 	if err := os.Mkdir(dataDir, 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(dataDir, 0755); err != nil {
+		t.Fatal(err)
+	}
 	err := func() error {
 		store, err := Open(context.Background(), filepath.Join(dataDir, "hex.db"), filepath.Join(dataDir, "imports"))
 		if err != nil {
