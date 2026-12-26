@@ -165,31 +165,31 @@ hex_extract_ui() {
   entries="$(tar -tzf "$archive")" || return 1
   while IFS= read -r entry; do
     case "$entry" in
-      index.html|assets/app.css|assets/app.js) ;;
+      index.html|assets/app.css|assets/app.js|assets/analytics.js) ;;
       *) printf 'UI archive contains an unexpected path: %s\n' "$entry" >&2; return 1 ;;
     esac
   done <<< "$entries"
 
   mapfile -t paths <<< "$entries"
-  if (( ${#paths[@]} != 3 )); then
-    printf "UI archive must contain exactly three files.\\n" >&2
+  if (( ${#paths[@]} != 4 )); then
+    printf "UI archive must contain exactly four files.\\n" >&2
     return 1
   fi
-  for required in index.html assets/app.css assets/app.js; do
+  for required in index.html assets/app.css assets/app.js assets/analytics.js; do
     if ! printf '%s\n' "${paths[@]}" | grep -Fxq "$required"; then
       printf 'UI archive is missing required file: %s\n' "$required" >&2
       return 1
     fi
   done
 
-  tar -xzf "$archive" -C "$destination" -- index.html assets/app.css assets/app.js
-  [[ -s "$destination/index.html" && -s "$destination/assets/app.css" && -s "$destination/assets/app.js" ]]
+  tar -xzf "$archive" -C "$destination" -- index.html assets/app.css assets/app.js assets/analytics.js
+  [[ -s "$destination/index.html" && -s "$destination/assets/app.css" && -s "$destination/assets/app.js" && -s "$destination/assets/analytics.js" ]]
 }
 
 hex_install_ui_files() {
   local source="$1"
   local destination="$2"
-  [[ -s "$source/index.html" && -s "$source/assets/app.css" && -s "$source/assets/app.js" ]] || {
+  [[ -s "$source/index.html" && -s "$source/assets/app.css" && -s "$source/assets/app.js" && -s "$source/assets/analytics.js" ]] || {
     printf 'Extracted HEX UI is incomplete.\n' >&2
     return 1
   }
@@ -197,6 +197,7 @@ hex_install_ui_files() {
   install -m 0644 "$source/index.html" "$destination/index.html"
   install -m 0644 "$source/assets/app.css" "$destination/assets/app.css"
   install -m 0644 "$source/assets/app.js" "$destination/assets/app.js"
+  install -m 0644 "$source/assets/analytics.js" "$destination/assets/analytics.js"
 }
 
 hex_write_nginx_config() {
