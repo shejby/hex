@@ -79,3 +79,14 @@ The selected application view is represented in the URL hash so the static UI ca
 Selecting a view or Settings section adds a browser-history entry. Back and forward restore the corresponding view and active Settings section. On initial load, HEX reads the URL and preserves it rather than forcing Overview. Unknown or empty routes fall back to Overview and are canonicalized.
 
 The one-time plaintext token is cleared from the visible UI when leaving the HealthExport connection section or Settings view. Returning to the section refreshes token status but cannot recover the old secret.
+
+
+## Application updates
+
+The Application/Updates section is separate from profile and HealthExport connection settings.
+
+- Checking for updates is explicit and read-only; it shows installed version, latest stable version, release date, official release link, and release notes.
+- Installing requires a separate confirmation and invokes only the fixed latest-release update request.
+- Progress, success, and failure are visible in the UI. A successful update offers a reload action; failure points to the service journal and installer recovery behavior.
+- Release notes are rendered as text, never as trusted HTML.
+- The update API does not accept a version, URL, command, or arbitrary payload from the browser.
