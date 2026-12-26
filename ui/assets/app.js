@@ -14,52 +14,122 @@
   };
 
   const profileForm = byId("profile-form");
+  let currentProfile = null;
+  const setAppView = (view) => {
+    document.querySelectorAll("[data-app-view]").forEach((section) => { section.hidden = section.dataset.appView !== view; });
+    document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("active", button.dataset.viewTarget === view));
+  };
+  const showOnboardingProfile = () => {
+    byId("intro-panel").hidden = true;
+    byId("primary-nav").hidden = true;
+    byId("onboarding-connect-panel").hidden = true;
+    setAppView("settings");
+    byId("profile-panel").hidden = false;
+    byId("token-settings-panel").hidden = true;
+  };
+  const showOnboardingConnect = () => {
+    byId("intro-panel").hidden = true;
+    byId("primary-nav").hidden = true;
+    setAppView("settings");
+    byId("profile-panel").hidden = true;
+    byId("token-settings-panel").hidden = true;
+    byId("onboarding-connect-panel").hidden = false;
+  };
+  const showMainApp = () => {
+    byId("intro-panel").hidden = true;
+    byId("onboarding-connect-panel").hidden = true;
+    byId("primary-nav").hidden = false;
+    setAppView("overview");
+  };
+  const copyText = async (value, messageElement) => {
+    try { await navigator.clipboard.writeText(value); messageElement.textContent = "Copied to clipboard."; }
+    catch (_error) { messageElement.textContent = "Copy was blocked by the browser. Select and copy the header manually."; }
+  };
+  const createIngestToken = async (onboarding) => {
+    const message = byId(onboarding ? "onboarding-token-message" : "ingest-token-message");
+    const output = byId(onboarding ? "onboarding-token-output" : "ingest-token-output");
+    const value = byId(onboarding ? "onboarding-token-value" : "ingest-token-value");
+    message.textContent = "Generating a new token…";
+    try {
+      const response = await fetch("/api/ingest-token", { method: "POST", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Could not create ingest token.");
+      value.textContent = "Authorization: Bearer " + payload.token;
+      output.hidden = false;
+      message.textContent = "Copy this header into HealthExport now. HEX stores only its hash, so the secret cannot be shown again.";
+      if (!onboarding) await refreshIngestTokenStatus();
+    } catch (error) { message.textContent = error.message || "Could not create ingest token."; }
+  };
+  const refreshIngestTokenStatus = async () => {
+    try {
+      const status = await requestJSON("/api/ingest-token");
+      byId("ingest-token-status").textContent = status.configured ? "Connected · a token is active." : "Not connected · no active token.";
+      byId("revoke-ingest-token").disabled = !status.configured;
+    } catch (error) { byId("ingest-token-status").textContent = error.message || "Could not check connection."; }
+  };
+  const completeOnboarding = async () => {
+    const response = await fetch("/api/onboarding/complete", { method: "POST" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not finish setup.");
+    if (currentProfile) currentProfile.onboarding_complete = true;
+    showMainApp();
+    await Promise.all([loadRunningSummary(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+  };
   if (profileForm) {
-    const loadProfile = async () => {
-      try {
-        const p = await requestJSON("/api/profile");
-        byId("profile-name").value = p.name || "";
-        byId("profile-unit").value = p.distance_unit || "km";
-        byId("profile-timezone").value = p.timezone || "Europe/Prague";
-        byId("goal-runs").value = p.weekly_run_goal;
-        byId("goal-weekly").value = p.weekly_distance_goal_km;
-        byId("goal-annual").value = p.annual_distance_goal_km;
-        byId("profile-title").textContent = p.name ? "Your profile" : "Make HEX yours";
-      } catch (error) {
-        byId("profile-message").textContent = error.message || "Could not load profile settings.";
-      }
-    };
     profileForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = profileForm.querySelector("button[type=submit]");
       button.disabled = true;
       try {
         const response = await fetch("/api/profile", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: byId("profile-name").value,
-            distance_unit: byId("profile-unit").value,
-            timezone: byId("profile-timezone").value,
-            weekly_run_goal: Number(byId("goal-runs").value),
-            weekly_distance_goal_km: Number(byId("goal-weekly").value),
-            annual_distance_goal_km: Number(byId("goal-annual").value)
+            name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
+            timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
+            weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value)
           })
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Could not save profile.");
-        byId("profile-message").textContent = "Profile and running goals saved.";
-        byId("profile-title").textContent = "Your profile";
-        await loadRunningSummary();
+        currentProfile = payload;
+        if (!payload.onboarding_complete) {
+          showOnboardingConnect();
+          await createIngestToken(true);
+        } else {
+          byId("profile-message").textContent = "Profile and running goals saved.";
+          await loadRunningSummary();
+        }
       } catch (error) {
-        byId("profile-message").textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
+        byId("profile-message").textContent = error.message || "Could not save profile.";
+      } finally { button.disabled = false; }
     });
-    Promise.resolve().then(loadProfile);
   }
-
+  const initializeApp = async () => {
+    try {
+      currentProfile = await requestJSON("/api/profile");
+      byId("profile-name").value = currentProfile.name || "";
+      byId("profile-unit").value = currentProfile.distance_unit || "km";
+      byId("profile-timezone").value = currentProfile.timezone || "Europe/Prague";
+      byId("goal-runs").value = currentProfile.weekly_run_goal;
+      byId("goal-weekly").value = currentProfile.weekly_distance_goal_km;
+      byId("goal-annual").value = currentProfile.annual_distance_goal_km;
+      byId("profile-title").textContent = currentProfile.name ? "Your profile" : "Make HEX yours";
+      if (!currentProfile.onboarding_complete) {
+        if (!currentProfile.name) { showOnboardingProfile(); return; }
+        showOnboardingConnect();
+        const status = await requestJSON("/api/ingest-token");
+        if (status.configured) {
+          byId("onboarding-token-message").textContent = "A token is already active. If you did not save it, generate a new one to reveal a replacement.";
+        } else { await createIngestToken(true); }
+        return;
+      }
+      showMainApp();
+      await Promise.all([loadRunningSummary(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+    } catch (error) {
+      showOnboardingProfile();
+      byId("profile-message").textContent = error.message || "Could not load HEX profile.";
+    }
+  };
   const showResult = (message, isError = false) => {
     result.hidden = false;
     result.classList.toggle("error", isError);
@@ -479,8 +549,24 @@
     }
   };
 
+  document.querySelectorAll("[data-view-target]").forEach((button) => {
+    button.addEventListener("click", () => { setAppView(button.dataset.viewTarget); if (button.dataset.viewTarget === "settings") refreshIngestTokenStatus(); });
+  });
+  byId("create-ingest-token").addEventListener("click", () => createIngestToken(false));
+  byId("revoke-ingest-token").addEventListener("click", async () => {
+    if (!window.confirm("Revoke the active HealthExport token? Future uploads will fail until you create a new one.")) return;
+    const response = await fetch("/api/ingest-token", { method: "DELETE" });
+    if (!response.ok) { byId("ingest-token-message").textContent = "Could not revoke token."; return; }
+    byId("ingest-token-output").hidden = true;
+    byId("ingest-token-message").textContent = "Token revoked.";
+    await refreshIngestTokenStatus();
+  });
+  byId("copy-ingest-token").addEventListener("click", () => copyText(byId("ingest-token-value").textContent, byId("ingest-token-message")));
+  byId("onboarding-copy-token").addEventListener("click", () => copyText(byId("onboarding-token-value").textContent, byId("onboarding-token-message")));
+  byId("onboarding-create-token").addEventListener("click", () => createIngestToken(true));
+  byId("onboarding-finish").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
+  byId("onboarding-skip").addEventListener("click", () => completeOnboarding().catch((error) => { byId("onboarding-token-message").textContent = error.message; }));
+
   refreshVersion();
-  loadRunningSummary();
-  loadWorkouts();
-  loadImports();
+  initializeApp();
 })();
