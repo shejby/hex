@@ -48,6 +48,16 @@ func TestImportPreservesSourceAndDeduplicates(t *testing.T) {
 		t.Fatalf("expected duplicate result: %+v", second)
 	}
 
+	for _, directory := range []string{filepath.Join(root, "data"), filepath.Join(root, "data", "imports")} {
+		info, err := os.Stat(directory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0700 {
+			t.Fatalf("directory %s permissions = %o, want 700", directory, info.Mode().Perm())
+		}
+	}
+
 	archive := filepath.Join(root, "data", "imports", first.SHA256[:2], first.SHA256+".json")
 	got, err := os.ReadFile(archive)
 	if err != nil {
@@ -68,5 +78,12 @@ func TestImportPreservesSourceAndDeduplicates(t *testing.T) {
 func TestOpenRejectsMissingPaths(t *testing.T) {
 	if _, err := Open(context.Background(), "", ""); err == nil {
 		t.Fatal("expected missing paths to be rejected")
+	}
+}
+
+
+func TestOpenRequiresAbsolutePaths(t *testing.T) {
+	if _, err := Open(context.Background(), "relative/hex.db", "relative/imports"); err == nil {
+		t.Fatal("expected relative storage paths to be rejected")
 	}
 }
