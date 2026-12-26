@@ -74,9 +74,9 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Improve profile save feedback: clear saving, success, and error states; prevent ambiguous or stale confirmation messages.
 - [x] Improve HealthExport token lifecycle UX: generate/rotate, reveal the newly issued token once, make copy reliable, and clearly explain that the secret cannot be retrieved later.
 - [x] Improve the ingestion URL and Authorization header presentation and copy actions, including a usable manual-copy fallback when clipboard access is blocked.
-- [ ] Improve overall navigation and routing so the selected view is preserved on reload; reloading the application must not unconditionally redirect to Overview/home.
-- [ ] Ensure browser back/forward navigation and direct links stay in sync with the selected view.
-- [ ] Keep Settings extensible for future preferences and integrations without returning to a single overloaded page.
+- [x] Improve overall navigation and routing so the selected view is preserved on reload; reloading the application must not unconditionally redirect to Overview/home.
+- [x] Ensure browser back/forward navigation and direct links stay in sync with the selected view.
+- [x] Keep Settings extensible for future preferences and integrations without returning to a single overloaded page.
 
 ## 8. In-application updates
 
