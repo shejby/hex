@@ -58,6 +58,66 @@
         <div id="import-result" class="result" role="status" aria-live="polite" hidden></div>
       </section>
 
+      <section class="data-section" aria-labelledby="workouts-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR DATA</p>
+            <h2 id="workouts-title">Workouts</h2>
+          </div>
+          <span class="count-label" id="workout-count">Loading…</span>
+        </div>
+        <div class="panel data-panel">
+          <form id="workout-filters" class="filters">
+            <label>From <input id="filter-from" type="date"></label>
+            <label>To <input id="filter-to" type="date"></label>
+            <div class="filter-actions">
+              <button type="submit">Apply filters</button>
+              <button class="button-quiet" id="clear-filters" type="button">Clear</button>
+            </div>
+          </form>
+          <div id="workout-message" class="inline-message" role="status" aria-live="polite">Loading workouts…</div>
+          <div class="table-wrap" id="workout-table-wrap" hidden>
+            <table class="data-table">
+              <thead><tr><th>Activity</th><th>Date</th><th>Distance</th><th>Duration</th><th>Source</th></tr></thead>
+              <tbody id="workout-rows"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="workout-pagination" hidden>
+            <span id="workout-page-label"></span>
+            <div>
+              <button class="button-quiet" id="workout-prev" type="button">← Previous</button>
+              <button class="button-quiet" id="workout-next" type="button">Next →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="data-section" aria-labelledby="imports-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">INGESTION LOG</p>
+            <h2 id="imports-title">Import history</h2>
+          </div>
+          <span class="count-label" id="import-count">Loading…</span>
+        </div>
+        <div class="panel data-panel">
+          <div id="imports-message" class="inline-message" role="status" aria-live="polite">Loading import history…</div>
+          <div class="table-wrap" id="imports-table-wrap" hidden>
+            <table class="data-table">
+              <thead><tr><th>Imported</th><th>Export range</th><th>Workouts</th><th>SHA-256</th></tr></thead>
+              <tbody id="import-rows"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="imports-pagination" hidden>
+            <span id="imports-page-label"></span>
+            <div>
+              <button class="button-quiet" id="imports-prev" type="button">← Previous</button>
+              <button class="button-quiet" id="imports-next" type="button">Next →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="lower-grid">
         <article class="info-card">
           <p class="eyebrow">SYSTEM</p>
@@ -67,9 +127,9 @@
         </article>
         <article class="info-card">
           <p class="eyebrow">NEXT UP</p>
-          <h3>Your health overview</h3>
-          <p class="muted">Workout history, weekly trends and metric charts will appear here as the read API is added.</p>
-          <span class="coming-soon">DASHBOARD IN PROGRESS</span>
+          <h3>Explore your workouts</h3>
+          <p class="muted">Select a workout to explore its heart rate, metric series and route. Detailed workout views are the next step.</p>
+          <span class="coming-soon">DETAILS IN PROGRESS</span>
         </article>
       </section>
     </main>

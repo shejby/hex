@@ -35,6 +35,9 @@ jobs:
       - name: Test installer helpers
         run: bash tests/installer_test.sh
 
+      - name: Test static UI
+        run: bash tests/ui_test.sh
+
       - name: Test
         run: go test -race ./...
 
