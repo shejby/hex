@@ -164,13 +164,13 @@ func (s *Store) GetWorkout(ctx context.Context, id int64) (WorkoutDetail, error)
 
 
 type RunningRecords struct {
-	TotalRuns               int
-	LongestDistanceKM       *float64
-	LongestDistanceDate     string
-	FastestPaceSecondsKM    *float64
-	FastestPaceDate         string
-	LongestDurationSeconds  *float64
-	LongestDurationDate    string
+	TotalRuns              int
+	LongestDistanceKM      *float64
+	LongestDistanceDate    string
+	FastestPaceSecondsKM   *float64
+	FastestPaceDate        string
+	LongestDurationSeconds *float64
+	LongestDurationDate   string
 }
 
 // RunningRecords aggregates all-time running records in SQLite without paging
