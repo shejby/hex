@@ -450,7 +450,9 @@ install -o root -g root -m 0644 "$HEX_SERVICE" "$SERVICE_FILE"
 hex_install_update_agent
 
 systemctl daemon-reload
-systemctl enable --now hex-update.path
+if [[ -n "$HEX_EXTRACTED_UPDATE_HELPER" || -f /etc/systemd/system/hex-update.path ]]; then
+  systemctl enable --now hex-update.path
+fi
 systemctl enable hex.service
 systemctl restart hex.service
 if ! systemctl is-active --quiet hex.service; then
