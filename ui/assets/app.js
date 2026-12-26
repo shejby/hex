@@ -37,7 +37,7 @@
     else history.pushState(null, "", hash);
   };
   const setSettingsSection = (section, options = {}) => {
-    activeSettingsSection = section === "connection" ? "connection" : "profile";
+    activeSettingsSection = ["connection", "updates"].includes(section) ? section : "profile";
     document.querySelectorAll("[data-settings-section]").forEach((panel) => { panel.hidden = panel.dataset.settingsSection !== activeSettingsSection; });
     document.querySelectorAll("[data-settings-target]").forEach((button) => {
       const active = button.dataset.settingsTarget === activeSettingsSection;
