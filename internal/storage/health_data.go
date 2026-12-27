@@ -33,7 +33,7 @@ func saveSleep(ctx context.Context,tx *sql.Tx,p int64,v healthimport.SleepSummar
  if e!=nil{return fmt.Errorf("store sleep session: %w",e)};return nil
 }
 func saveMetric(ctx context.Context,tx *sql.Tx,p int64,v healthimport.HealthMetric)error{
- if v.Name!="Heart Rate Variability"&&v.Name!="Resting Heart Rate"{return nil};if v.Value<=0{return nil}
+ if v.Name!="Heart Rate Variability"&&v.Name!="Resting Heart Rate"{return nil};if v.Value<=0{return nil};if (v.Name=="Heart Rate Variability"&&v.Unit!="ms")||(v.Name=="Resting Heart Rate"&&v.Unit!="bpm"){return nil}
  _,e:=tx.ExecContext(ctx,`INSERT INTO recovery_metrics(profile_id,metric_name,timestamp,value,unit) VALUES(?,?,?,?,?) ON CONFLICT(profile_id,metric_name,timestamp,unit) DO UPDATE SET value=excluded.value`,p,v.Name,v.Timestamp,v.Value,v.Unit)
  if e!=nil{return fmt.Errorf("store recovery metric: %w",e)};return nil
 }
@@ -42,12 +42,12 @@ func (s *Store) saveHealthData(ctx context.Context,tx *sql.Tx,p int64,doc health
  for _,v:=range doc.HealthMetrics{if e:=saveMetric(ctx,tx,p,v);e!=nil{return e}}
  return nil
 }
-func (s *Store) GetRecoveryData(ctx context.Context,from string,limit int)(RecoveryData,error){
+func (s *Store) GetRecoveryData(ctx context.Context,profileID int64,from string,limit int)(RecoveryData,error){
  if limit<1||limit>1000{limit=365};out:=RecoveryData{Sleep:[]SleepRecord{},Metrics:[]RecoveryMetricRecord{}}
- rows,e:=s.db.QueryContext(ctx,`SELECT session_start,session_end,total_sleep_seconds,awake_seconds,core_seconds,deep_seconds,rem_seconds,asleep_unspecified_seconds FROM sleep_sessions WHERE profile_id=1 AND (?='' OR session_start>=?) ORDER BY session_start DESC LIMIT ?`,from,from,limit);if e!=nil{return out,e}
+ rows,e:=s.db.QueryContext(ctx,`SELECT session_start,session_end,total_sleep_seconds,awake_seconds,core_seconds,deep_seconds,rem_seconds,asleep_unspecified_seconds FROM sleep_sessions WHERE profile_id=? AND (?='' OR session_start>=?) ORDER BY session_start DESC LIMIT ?`,profileID,from,from,limit);if e!=nil{return out,e}
  for rows.Next(){var v SleepRecord;if e=rows.Scan(&v.SessionStart,&v.SessionEnd,&v.TotalSleepSeconds,&v.AwakeSeconds,&v.CoreSeconds,&v.DeepSeconds,&v.REMSeconds,&v.AsleepUnspecifiedSeconds);e!=nil{rows.Close();return out,e};out.Sleep=append(out.Sleep,v)}
  if e=rows.Err();e!=nil{rows.Close();return out,e};rows.Close()
- rows,e=s.db.QueryContext(ctx,`SELECT metric_name,timestamp,value,unit FROM recovery_metrics WHERE profile_id=1 AND (?='' OR timestamp>=?) ORDER BY timestamp DESC LIMIT ?`,from,from,limit*2);if e!=nil{return out,e};defer rows.Close()
+ rows,e=s.db.QueryContext(ctx,`SELECT metric_name,timestamp,value,unit FROM recovery_metrics WHERE profile_id=? AND (?='' OR timestamp>=?) ORDER BY timestamp DESC LIMIT ?`,profileID,from,from,limit*2);if e!=nil{return out,e};defer rows.Close()
  for rows.Next(){var v RecoveryMetricRecord;if e=rows.Scan(&v.Name,&v.Timestamp,&v.Value,&v.Unit);e!=nil{return out,e};out.Metrics=append(out.Metrics,v)}
  return out,rows.Err()
 }
