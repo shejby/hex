@@ -918,6 +918,24 @@
       byId("running-runs-goal").textContent = summary.current_week.runs + " of " + summary.weekly_run_goal + " runs";
       byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
       byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
+      const annualDistance = Number(summary.annual_distance_km || 0) * factor;
+      const annualGoal = Number(summary.annual_distance_goal_km || 0) * factor;
+      const annualMilestone = Number(summary.annual_milestone_km || 0) * factor;
+      const annualPercent = annualGoal > 0 ? annualDistance / annualGoal * 100 : 0;
+      byId("annual-year").textContent = summary.year || String(new Date().getFullYear());
+      byId("annual-distance").textContent = formatNumber(annualDistance, 1) + " " + unit;
+      byId("annual-goal").textContent = formatNumber(annualGoal, 1) + " " + unit;
+      byId("annual-progress-fill").style.width = Math.min(100, annualPercent) + "%";
+      byId("annual-progress-track").setAttribute("aria-valuenow", String(Math.min(100, annualPercent)));
+      byId("annual-progress-meta").textContent = annualGoal > 0
+        ? formatNumber(Math.max(0, annualGoal - annualDistance), 1) + " " + unit + " to go · " + formatNumber(annualPercent, 1) + "% complete"
+        : "Set an annual distance goal in Settings to track progress.";
+      const nextMilestone = annualGoal > 0 && annualMilestone > 0 && annualDistance < annualGoal
+        ? Math.min(annualGoal, Math.ceil((annualDistance + 0.000001) / annualMilestone) * annualMilestone) : null;
+      byId("annual-progress-milestone").textContent = nextMilestone != null
+        ? "Next milestone: " + formatNumber(nextMilestone, 1) + " " + unit + " · " + formatNumber(Math.max(0, nextMilestone - annualDistance), 1) + " " + unit + " to go"
+        : annualGoal > 0 && annualDistance >= annualGoal ? "Annual goal reached. Great work!" : "";
+
       const longRunTarget = summary.long_run_goal_km * factor;
       byId("running-longest-week").textContent = formatNumber(summary.longest_run_this_week_km * factor, 1) + " " + unit;
       byId("running-longest-week-meta").textContent = longRunTarget > 0 ? "Target " + formatNumber(longRunTarget, 1) + " " + unit : "Current Monday–Sunday week";
