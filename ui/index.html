@@ -139,15 +139,6 @@
             <p class="annual-progress-milestone" id="annual-progress-milestone"></p>
           </section>
           <div class="running-stats">
-                <article class="info-card running-stat"><h3>Recommendation</h3><p class="card-value" id="recovery-recommendation">—</p><p class="muted" id="recovery-confidence"></p></article>
-                <article class="info-card running-stat"><h3>Readiness</h3><p class="card-value" id="recovery-score">—</p><p class="muted">Baseline-relative score</p></article>
-                <article class="info-card running-stat"><h3>Sleep</h3><p class="card-value" id="recovery-sleep">—</p><p class="muted" id="recovery-sleep-baseline"></p><p class="muted" id="recovery-stages"></p></article>
-              </div>
-              <p class="muted" id="recovery-signals"></p>
-              <ul id="recovery-reasons" class="recovery-reasons"></ul>
-            </div>
-          </section>
-          <div class="running-stats">
             <article class="info-card running-stat"><h3>Distance</h3><p class="card-value" id="running-distance">—</p><div class="goal-track"><span id="running-distance-progress"></span></div><p class="muted" id="running-distance-goal"></p></article>
             <article class="info-card running-stat"><h3>Runs</h3><p class="card-value" id="running-runs">—</p><div class="goal-track"><span id="running-runs-progress"></span></div><p class="muted" id="running-runs-goal"></p></article>
             <article class="info-card running-stat"><h3>Weekly streak</h3><p class="card-value" id="running-streak">—</p><p class="muted">Weeks with at least 2 runs</p></article>
@@ -173,8 +164,15 @@
             <div class="panel-heading"><div><p class="eyebrow">RECOVERY</p><h3 id="recovery-title">Today's training guidance</h3></div><span class="count-label" id="recovery-updated">Waiting for data</span></div>
             <div id="recovery-message" class="inline-message" role="status" aria-live="polite">Loading recovery data…</div>
             <div id="recovery-content" hidden>
-        </div>
-      </section>
+              <div class="running-stats">
+                <article class="info-card running-stat"><h3>Recommendation</h3><p class="card-value" id="recovery-recommendation">—</p><p class="muted" id="recovery-confidence"></p></article>
+                <article class="info-card running-stat"><h3>Readiness</h3><p class="card-value" id="recovery-score">—</p><p class="muted">Baseline-relative score</p></article>
+                <article class="info-card running-stat"><h3>Sleep</h3><p class="card-value" id="recovery-sleep">—</p><p class="muted" id="recovery-sleep-baseline"></p><p class="muted" id="recovery-stages"></p></article>
+              </div>
+              <p class="muted" id="recovery-signals"></p>
+              <ul id="recovery-reasons" class="recovery-reasons"></ul>
+            </div>
+          </section>
 
       <section class="data-section running-stats-view" data-app-view="stats" aria-labelledby="running-stats-title" hidden>
         <div class="section-heading"><div><p class="eyebrow">RUNNING STATISTICS</p><h2 id="running-stats-title">Your running history</h2></div></div>
