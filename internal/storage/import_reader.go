@@ -101,7 +101,7 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("open preserved source document: %w", err)
 	}
-	doc, workoutCount, decodeErr := healthimport.Stream(archive, func(workout healthimport.Workout) error {
+	doc, workoutCount, decodeErr := healthimport.StreamWithCallbacks(archive, healthimport.StreamCallbacks{Workout: func(workout healthimport.Workout) error {
 		payload, err := json.Marshal(workout)
 		if err != nil {
 			return fmt.Errorf("encode workout: %w", err)
@@ -111,7 +111,7 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 			return fmt.Errorf("store workout: %w", err)
 		}
 		return nil
-	})
+	}, Sleep: func(v healthimport.SleepSummary) error { return saveSleep(ctx, tx, profileID, v) }, Metric: func(v healthimport.HealthMetric) error { return saveMetric(ctx, tx, profileID, v) }})
 	closeErr := archive.Close()
 	if decodeErr != nil {
 		removeArchiveOnFailure()
