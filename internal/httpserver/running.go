@@ -194,7 +194,9 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 		if lastRun != "" {
 			if last, parseErr := time.Parse(time.RFC3339Nano, lastRun); parseErr == nil {
 				local := last.In(location)
-				days := int(today.Sub(time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, location)).Hours() / 24)
+				lastDate := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+				todayDate := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+				days := int(todayDate.Sub(lastDate).Hours() / 24)
 				if days < 0 {
 					days = 0
 				}
