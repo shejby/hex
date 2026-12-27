@@ -16,15 +16,15 @@ type RecoveryReader interface {
 
 type recoveryResponse struct {
 	readiness.Result
-	LatestSleepHours   *float64 `json:"latest_sleep_hours,omitempty"`
-	BaselineSleepHours *float64 `json:"baseline_sleep_hours,omitempty"`
-	LatestHRV          *float64 `json:"latest_hrv,omitempty"`
-	BaselineHRV        *float64 `json:"baseline_hrv,omitempty"`
-	LatestRestingHR    *float64 `json:"latest_resting_heart_rate,omitempty"`
-	BaselineRestingHR  *float64 `json:"baseline_resting_heart_rate,omitempty"`
-	LoadRatio          *float64 `json:"training_load_ratio,omitempty"`
-	UpdatedAt          string   `json:"updated_at,omitempty"`
-	LatestSleep         *storage.SleepRecord `json:"latest_sleep,omitempty"`
+	LatestSleepHours   *float64             `json:"latest_sleep_hours,omitempty"`
+	BaselineSleepHours *float64             `json:"baseline_sleep_hours,omitempty"`
+	LatestHRV          *float64             `json:"latest_hrv,omitempty"`
+	BaselineHRV        *float64             `json:"baseline_hrv,omitempty"`
+	LatestRestingHR    *float64             `json:"latest_resting_heart_rate,omitempty"`
+	BaselineRestingHR  *float64             `json:"baseline_resting_heart_rate,omitempty"`
+	LoadRatio          *float64             `json:"training_load_ratio,omitempty"`
+	UpdatedAt          string               `json:"updated_at,omitempty"`
+	LatestSleep        *storage.SleepRecord `json:"latest_sleep,omitempty"`
 }
 
 func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
