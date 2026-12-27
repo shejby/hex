@@ -35,10 +35,9 @@
       ? "Next milestone: " + number(milestone) + " " + unit + " · " + number(Math.max(0, milestone - total)) + " " + unit + " to go"
       : goal > 0 && total >= goal ? "Annual goal reached. Great work!" : "";
   };
-  const load = async () => {
+  const loadData = async () => {
     const message = byId("running-history-message");
     const content = byId("running-history-content");
-    try {
       const [analyticsResponse, profileResponse] = await Promise.all([
         fetch("/api/running/analytics", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" })
@@ -124,10 +123,27 @@
       }
       message.hidden = true;
       content.hidden = false;
-    } catch (error) {
+  };
+
+  let loadPromise = null;
+  const load = () => {
+    if (loadPromise) return loadPromise;
+    loadPromise = loadData().catch((error) => {
+      const message = byId("running-history-message");
       message.textContent = error instanceof Error ? error.message : "Could not load training history.";
       message.classList.add("error");
-    }
+      loadPromise = null;
+    });
+    return loadPromise;
   };
-  load();
+
+  window.addEventListener("hex:stats-view", load);
+  window.addEventListener("hex:data-invalidated", () => {
+    loadPromise = null;
+    const statsView = document.querySelector('[data-app-view="stats"]');
+    if (statsView && !statsView.hidden) load();
+  });
+
+  const statsView = document.querySelector('[data-app-view="stats"]');
+  if (statsView && !statsView.hidden) load();
 })();
