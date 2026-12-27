@@ -10,7 +10,6 @@ grep -Fq '"/api/imports?"' ui/assets/app.js
 grep -Fq 'method: "POST"' ui/assets/app.js
 grep -Fq 'textContent' ui/assets/app.js
 
-echo "UI checks passed."
 
 grep -Fq 'id="workout-detail-section"' ui/index.html
 grep -Fq '"/api/workouts/"' ui/assets/app.js
@@ -38,3 +37,5 @@ grep -Fq 'id="update-release-notes"' ui/index.html
 grep -Fq 'fetch("/api/updates", { method: "POST", cache: "no-store" })' ui/assets/app.js
 grep -Fq 'window.setTimeout(() => pollUpdateStatus' ui/assets/app.js
 grep -Fq 'target="_blank" rel="noopener noreferrer"' ui/index.html
+
+echo "UI checks passed."
