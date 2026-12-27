@@ -136,11 +136,7 @@
             <p class="annual-progress-meta" id="annual-progress-meta">Loading yearly distance…</p>
             <p class="annual-progress-milestone" id="annual-progress-milestone"></p>
           </section>
-          <section class="panel recovery-panel" aria-labelledby="recovery-title">
-            <div class="panel-heading"><div><p class="eyebrow">RECOVERY</p><h3 id="recovery-title">Today's training guidance</h3></div><span class="count-label" id="recovery-updated">Waiting for data</span></div>
-            <div id="recovery-message" class="inline-message" role="status" aria-live="polite">Loading recovery data…</div>
-            <div id="recovery-content" hidden>
-              <div class="running-stats">
+          <div class="running-stats">
                 <article class="info-card running-stat"><h3>Recommendation</h3><p class="card-value" id="recovery-recommendation">—</p><p class="muted" id="recovery-confidence"></p></article>
                 <article class="info-card running-stat"><h3>Readiness</h3><p class="card-value" id="recovery-score">—</p><p class="muted">Baseline-relative score</p></article>
                 <article class="info-card running-stat"><h3>Sleep</h3><p class="card-value" id="recovery-sleep">—</p><p class="muted" id="recovery-sleep-baseline"></p><p class="muted" id="recovery-stages"></p></article>
@@ -155,6 +151,10 @@
             <article class="info-card running-stat"><h3>Weekly streak</h3><p class="card-value" id="running-streak">—</p><p class="muted">Weeks with at least 2 runs</p></article>
           </div>
           <div class="panel running-chart-panel"><div class="panel-heading"><div><h3>Weekly distance</h3><p class="muted">Last 12 weeks · rolling average over 4 weeks</p></div></div><div id="running-chart" class="running-chart" role="img" aria-label="Weekly running distance chart"></div><div class="running-legend"><span>Distance</span><span class="average-key">4-week average</span></div></div>
+          <section class="panel recovery-panel" aria-labelledby="recovery-title">
+            <div class="panel-heading"><div><p class="eyebrow">RECOVERY</p><h3 id="recovery-title">Today's training guidance</h3></div><span class="count-label" id="recovery-updated">Waiting for data</span></div>
+            <div id="recovery-message" class="inline-message" role="status" aria-live="polite">Loading recovery data…</div>
+            <div id="recovery-content" hidden>
         </div>
       </section>
 

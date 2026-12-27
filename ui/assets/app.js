@@ -266,6 +266,15 @@
     return hours ? hours + "h " + minutes + "m" : minutes + "m " + secs + "s";
   };
 
+  const hoursMinutesLabel = (seconds) => {
+    if (seconds == null || !Number.isFinite(Number(seconds))) return "—";
+    const totalMinutes = Math.round(Number(seconds) / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return hours ? hours + "h " + minutes + "m" : minutes + "m";
+  };
+
+
   const paceLabel = (distance, duration, unit, activityType) => {
     if (!String(activityType || "").toLowerCase().includes("run")) return "—";
     const distanceValue = Number(distance);
@@ -922,17 +931,25 @@
     const message = byId("recovery-message");
     const content = byId("recovery-content");
     try {
-      const data = await requestJSON("/api/recovery/readiness");
+      const [data, summary, profile] = await Promise.all([
+        requestJSON("/api/recovery/readiness"),
+        requestJSON("/api/running/summary"),
+        requestJSON("/api/profile")
+      ]);
+      const unit = profile.distance_unit || "km";
+      const factor = unit === "mi" ? 1 / 1.609344 : 1;
       byId("recovery-updated").textContent = data.updated_at ? "Data through " + data.updated_at : "No recovery data";
       byId("recovery-recommendation").textContent = data.recommendation || "EASY";
       byId("recovery-score").textContent = data.readiness_score == null ? "—" : data.readiness_score + " / 100";
       byId("recovery-confidence").textContent = "Confidence " + (data.confidence ?? 0) + "%";
-      byId("recovery-sleep").textContent = data.latest_sleep_hours == null ? "—" : formatNumber(data.latest_sleep_hours, 1) + " h";
+      byId("recovery-sleep").textContent = data.latest_sleep_hours == null ? "—" : hoursMinutesLabel(data.latest_sleep_hours * 3600);
       const sleepScore = data.sleep_score == null ? "" : "Sleep score " + data.sleep_score + "/100 · ";
-      byId("recovery-sleep-baseline").textContent = sleepScore + (data.baseline_sleep_hours == null ? "Building your personal baseline" : "Baseline " + formatNumber(data.baseline_sleep_hours, 1) + " h");
+      byId("recovery-sleep-baseline").textContent = sleepScore + (data.baseline_sleep_hours == null
+        ? "Building your personal baseline" : "Baseline " + hoursMinutesLabel(data.baseline_sleep_hours * 3600));
       const sleep = data.latest_sleep;
       byId("recovery-stages").textContent = sleep
-        ? "Deep " + durationLabel(sleep.deep_seconds) + " · REM " + durationLabel(sleep.rem_seconds) + " · Core " + durationLabel(sleep.core_seconds) + " · Awake " + durationLabel(sleep.awake_seconds)
+        ? "Deep " + hoursMinutesLabel(sleep.deep_seconds) + " · REM " + hoursMinutesLabel(sleep.rem_seconds) +
+          " · Core " + hoursMinutesLabel(sleep.core_seconds) + " · Awake " + hoursMinutesLabel(sleep.awake_seconds)
         : "Sleep stages will appear after the next import.";
       const signals = [];
       if (data.latest_hrv != null) signals.push("HRV " + formatNumber(data.latest_hrv, 1) + " ms" + (data.baseline_hrv == null ? "" : " (baseline " + formatNumber(data.baseline_hrv, 1) + ")"));
@@ -942,6 +959,35 @@
       const reasons = byId("recovery-reasons");
       reasons.replaceChildren();
       for (const reason of data.reasons || []) { const item = document.createElement("li"); item.textContent = reason; reasons.appendChild(item); }
+
+      const completedWeeks = (summary.weeks || []).slice(0, -1).slice(-4);
+      const recentRuns = completedWeeks.reduce((total, week) => total + Number(week.runs || 0), 0);
+      const recentDistanceKM = completedWeeks.reduce((total, week) => total + Number(week.distance_km || 0), 0);
+      const routeBox = byId("route-recommendation");
+      const routeDistance = byId("route-recommendation-distance");
+      const routeDetail = byId("route-recommendation-detail");
+      if (completedWeeks.length >= 3 && recentRuns >= 3 && recentDistanceKM > 0) {
+        const typicalRunKM = recentDistanceKM / recentRuns;
+        const sleepRatio = data.latest_sleep_hours != null && data.baseline_sleep_hours > 0
+          ? Math.min(1, data.latest_sleep_hours / data.baseline_sleep_hours) : 0.85;
+        const score = data.readiness_score == null ? 60 : data.readiness_score;
+        const recommendation = String(data.recommendation || "EASY").toUpperCase();
+        let multiplier = recommendation === "LONG" ? 1.15 : recommendation === "HARD" ? 0.95 : recommendation === "SKIP" ? 0 : 0.75;
+        multiplier *= Math.min(1, Math.max(0.55, 0.65 + (score / 100) * 0.35));
+        if (recommendation !== "SKIP") multiplier *= Math.min(1, Math.max(0.6, sleepRatio));
+        const suggestedKM = Math.max(0, typicalRunKM * multiplier);
+        routeBox.hidden = false;
+        routeDistance.textContent = recommendation === "SKIP"
+          ? "Rest day · 0 " + unit
+          : formatNumber(suggestedKM * factor, 1) + " " + unit;
+        routeDetail.textContent = recommendation === "SKIP"
+          ? "Recovery signals suggest skipping the run today. Reassess tomorrow."
+          : "Suggested route based on your average run over the last " + completedWeeks.length +
+            " completed weeks, adjusted for today's recovery and sleep. Typical run: " +
+            formatNumber(typicalRunKM * factor, 1) + " " + unit + ".";
+      } else {
+        routeBox.hidden = true;
+      }
       content.hidden = false;
       message.hidden = true;
     } catch (error) {
