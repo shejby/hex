@@ -46,8 +46,9 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Split the UI into Overview, Workouts, Import, and Settings views.
 - [x] Show import history and status from read APIs.
 - [x] Show a date-filterable, paginated workout list.
-- [ ] Rename the workout list to Activity log and show interactive GPS maps in activity details; defer heatmaps to a later iteration.
+- [x] Rename the workout list to Activity log and show interactive GPS maps in activity details; defer heatmaps to a later iteration.
 - [x] Show workout details.
+- [x] Show interactive GPS route maps with start/finish markers; load map assets on demand and document tile-provider privacy and attribution.
 - [x] Add weekly running goals, streaks, and a four-week moving average.
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.
 - [x] Publish the UI as a separate archive with the backend release version.
@@ -65,6 +66,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 
 - [ ] Evaluate additional health-data sources.
 - [ ] Add derived metrics only when definitions and provenance are documented.
+  - [x] Add recovery readiness from sleep duration/stages, HRV, resting heart rate, and recent running load, with documented baselines, signal availability, confidence, and heuristic limitations.
 - [ ] Add export and interoperability options.
   - [x] Add a documented, filtered workout-summary CSV export, with stable columns, date filters, and spreadsheet formula-injection mitigation.
 - [x] Improve dashboards based on actual use (running overview, annual progress, dedicated Stats view, training history, and all-time records).
@@ -74,10 +76,14 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Aggregate weekly/monthly/yearly running statistics in SQLite rather than loading every workout into application memory.
 - [x] Cache monthly/yearly analytics and GPS-derived best efforts.
 - [x] Precompute and warm analytics caches on service startup and after successful imports.
+- [x] Lazy-load training analytics only when Stats is opened; retain results in page memory and invalidate after profile changes or successful imports.
 - [x] Calculate GPS-based best efforts from 400 m through marathon distance, with route-quality filtering and distance interpolation.
 - [x] Keep occasional inaccurate GPS samples from fragmenting otherwise valid route segments.
 - [x] Add annual distance progress and configurable milestone intervals.
 - [x] Show training history at monthly, quarterly, and yearly resolutions, with labelled distance Y-axes and profile-selected units.
+- [x] Import sleep summaries, sleep-stage totals, daily HRV, and resting-heart-rate aggregates from HealthExport, including transactional storage and backfill of existing archives.
+- [x] Show recovery readiness and sleep details in Overview, including SKIP/EASY/HARD/LONG guidance, confidence, signal availability, and sleep duration/stages in hours and minutes.
+- [x] Suggest a conservative route distance from recent running history and current readiness; suppress the suggestion when history is insufficient or readiness recommends rest.
 - [x] Move all-time records, best efforts, and training history into a dedicated Stats view; keep Overview focused on the current week and weekly distance.
 
 ## 7. Settings, navigation, and application UX
