@@ -26,6 +26,7 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	p.DistanceUnit = "mi"
 	p.WeeklyRunGoal = 4
 	p.WeeklyDistanceGoalKM = 25
+	p.LongRunGoalKM = 16
 	p.AnnualDistanceGoalKM = 1200
 	updated, err := store.UpdateProfile(context.Background(), p)
 	if err != nil {
