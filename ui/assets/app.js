@@ -513,6 +513,9 @@
         script.onload = () => window.L ? resolve(window.L) : reject(new Error("Map library did not initialize."));
         script.onerror = () => reject(new Error("Could not load the map library. Check the network connection."));
         document.head.appendChild(script);
+      }).catch((error) => {
+        leafletLoader.promise = null;
+        throw error;
       });
     }
     return leafletLoader.promise;
@@ -527,7 +530,7 @@
           points.push({ lat: Number(value[1]), lon: Number(value[0]) });
           return;
         }
-        for (const item of value) visit(item, depth + 1, false);
+        for (const item of value) visit(item, depth + 1, coordinateArray);
         return;
       }
       if (typeof value !== "object") return;
@@ -561,7 +564,6 @@
     section.appendChild(heading);
     const mapElement = document.createElement("div");
     mapElement.className = "activity-map";
-    mapElement.setAttribute("role", "img");
     mapElement.setAttribute("aria-label", "GPS route map");
     section.appendChild(mapElement);
     const attribution = document.createElement("p");
@@ -665,7 +667,7 @@
       detailJSON("Derived totals", workout.derived_totals);
       detailJSON("Workout events", workout.events);
       const route = workout.route;
-      if (Array.isArray(route) && route.length > 0) await renderWorkoutMap(route);
+      if (Array.isArray(route) && route.length > 0) renderWorkoutMap(route);
       detailJSON("Source metadata", workout.source);
       message.hidden = true;
       content.hidden = false;
