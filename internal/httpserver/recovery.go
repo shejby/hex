@@ -9,7 +9,6 @@ import (
  "github.com/shejby/hex/internal/readiness"
  "github.com/shejby/hex/internal/storage"
 )
-
 type RecoveryReader interface { GetRecoveryData(context.Context,string,int)(storage.RecoveryData,error) }
 type recoveryResponse struct {
  readiness.Result
@@ -24,30 +23,38 @@ type recoveryResponse struct {
 }
 func recoveryReadiness(reader Reader,profiles ProfileStore)http.HandlerFunc{
  return func(w http.ResponseWriter,r *http.Request){
-  dataStore,ok:=reader.(RecoveryReader);if reader==nil||!ok||profiles==nil{writeError(w,http.StatusServiceUnavailable,"recovery data is unavailable");return}
-  profile,err:=profiles.GetProfile(r.Context());if err!=nil{writeReadError(w,err);return}
-  data,err:=dataStore.GetRecoveryData(r.Context(),"",365);if err!=nil{writeReadError(w,err);return}
-  now:=time.Now().UTC();type dayValue struct{sum float64;n int}
-  sleepByDay:=map[string]float64{};for _,s:=range data.Sleep{t,e:=time.Parse(time.RFC3339Nano,s.SessionStart);if e==nil&&s.TotalSleepSeconds>0{sleepByDay[t.UTC().Format("2006-01-02")]=s.TotalSleepSeconds/3600}}
-  metricDays:=map[string]map[string]dayValue{}
-  for _,m:=range data.Metrics{t,e:=time.Parse(time.RFC3339Nano,m.Timestamp);if e!=nil{continue};day:=t.UTC().Format("2006-01-02");if metricDays[m.Name]==nil{metricDays[m.Name]=map[string]dayValue{}};v:=metricDays[m.Name][day];v.sum+=m.Value;v.n++;metricDays[m.Name][day]=v}
-  dates:=make([]string,0,len(sleepByDay));for d:=range sleepByDay{dates=append(dates,d)};for name,days:=range metricDays{_ = name;for d:=range days{dates=append(dates,d)}}
+  store,ok:=reader.(RecoveryReader);if reader==nil||!ok||profiles==nil{writeError(w,http.StatusServiceUnavailable,"recovery data is unavailable");return}
+  if _,err:=profiles.GetProfile(r.Context());err!=nil{writeReadError(w,err);return}
+  data,err:=store.GetRecoveryData(r.Context(),"",365);if err!=nil{writeReadError(w,err);return}
+  sleep:=map[string]float64{}
+  for _,v:=range data.Sleep{t,e:=time.Parse(time.RFC3339Nano,v.SessionStart);if e==nil&&v.TotalSleepSeconds>0{sleep[t.UTC().Format("2006-01-02")]=v.TotalSleepSeconds/3600}}
+  metricDays:=map[string]map[string]float64{}
+  metricCounts:=map[string]map[string]int{}
+  for _,v:=range data.Metrics{t,e:=time.Parse(time.RFC3339Nano,v.Timestamp);if e!=nil{continue};day:=t.UTC().Format("2006-01-02");if metricDays[v.Name]==nil{metricDays[v.Name]=map[string]float64{};metricCounts[v.Name]=map[string]int{}};metricDays[v.Name][day]+=v.Value;metricCounts[v.Name][day]++}
+  for name,days:=range metricDays{for day,total:=range days{days[day]=total/float64(metricCounts[name][day])}}
+  allDays:=map[string]bool{}
+  for d:=range sleep{allDays[d]=true};for _,days:=range metricDays{for d:=range days{allDays[d]=true}}
+  dates:=make([]string,0,len(allDays));for d:=range allDays{dates=append(dates,d)};sort.Strings(dates)
   if len(dates)==0{writeJSON(w,http.StatusOK,recoveryResponse{Result:readiness.Calculate(readiness.Input{})});return}
-  sort.Strings(dates);latestDay:=dates[len(dates)-1];latestDate,_:=time.Parse("2006-01-02",latestDay);baselineStart:=latestDate.AddDate(0,0,-28)
-  avg:=func(values map[string]float64)(*float64,*float64){var current *float64;var sum float64;var n int;for day,v:=range values{d,e:=time.Parse("2006-01-02",day);if e!=nil{continue};if day==latestDay{x:=v;current=&x}else if !d.Before(baselineStart)&&d.Before(latestDate){sum+=v;n++}};var base *float64;if n>0{x:=sum/float64(n);base=&x};return current,base}
-  sleepNow,sleepBase:=avg(sleepByDay)
-  metricAvg:=func(name string)(*float64,*float64){values:=map[string]float64{};for d,v:=range metricDays[name]{if v.n>0{values[d]=v.sum/float64(v.n)}};return avg(values)}
-  hrvNow,hrvBase:=metricAvg("Heart Rate Variability");rhrNow,rhrBase:=metricAvg("Resting Heart Rate")
-  loadRatio:=0.0
-  workouts,_,listErr:=reader.ListWorkouts(r.Context(),100,0,baselineStart.Format(time.RFC3339),"")
-  if listErr==nil{var recent,prior float64;for _,v:=range workouts{if !isRunning(v.Type){continue};d,e:=time.Parse(time.RFC3339Nano,v.StartDate);if e!=nil{continue};km:=distanceKM(v.Distance,v.DistanceUnit);if !d.Before(latestDate.AddDate(0,0,-7)){recent+=km}else if !d.Before(baselineStart){prior+=km}};if prior>0{loadRatio=recent/(prior/4)}}
+  latestDay:=dates[len(dates)-1];latestDate,_:=time.Parse("2006-01-02",latestDay)
+  average:=func(values map[string]float64)(*float64,*float64){
+   if len(values)==0{return nil,nil};keys:=make([]string,0,len(values));for d:=range values{keys=append(keys,d)};sort.Strings(keys);currentDay:=keys[len(keys)-1];current:=values[currentDay]
+   d,_:=time.Parse("2006-01-02",currentDay);start:=d.AddDate(0,0,-28);var sum float64;var count int
+   for day,v:=range values{t,e:=time.Parse("2006-01-02",day);if e==nil&&!t.Before(start)&&t.Before(d){sum+=v;count++}}
+   cur:=current;var base *float64;if count>=7{v:=sum/float64(count);base=&v};return &cur,base
+  }
+  sleepNow,sleepBase:=average(sleep)
+  hrvNow,hrvBase:=average(metricDays["Heart Rate Variability"])
+  rhrNow,rhrBase:=average(metricDays["Resting Heart Rate"])
+  // Compare the latest seven days of running distance with the preceding 28-day average week.
+  loadRatio:=0.0;from:=latestDate.AddDate(0,0,-28).Format(time.RFC3339);to:=latestDate.AddDate(0,0,1).Format(time.RFC3339)
+  workouts,_,listErr:=reader.ListWorkouts(r.Context(),100,0,from,to)
+  if listErr==nil{var recent,prior float64;for _,v:=range workouts{if !isRunning(v.Type){continue};d,e:=time.Parse(time.RFC3339Nano,v.StartDate);if e!=nil{continue};km:=distanceKM(v.Distance,v.DistanceUnit);if !d.Before(latestDate.AddDate(0,0,-7)){recent+=km}else{prior+=km}};if prior>0{loadRatio=recent/(prior/4)}}
   input:=readiness.Input{LoadRatio:loadRatio}
   if sleepNow!=nil{input.SleepHours=*sleepNow};if sleepBase!=nil{input.BaselineSleepHours=*sleepBase}
   if hrvNow!=nil{input.HRV=*hrvNow};if hrvBase!=nil{input.BaselineHRV=*hrvBase}
   if rhrNow!=nil{input.RestingHR=*rhrNow};if rhrBase!=nil{input.BaselineRestingHR=*rhrBase}
-  response:=recoveryResponse{Result:readiness.Calculate(input),LatestSleepHours:sleepNow,BaselineSleepHours:sleepBase,LatestHRV:hrvNow,BaselineHRV:hrvBase,LatestRestingHR:rhrNow,BaselineRestingHR:rhrBase}
-  if loadRatio>0{response.LoadRatio=&loadRatio};if latestDay!=""{response.UpdatedAt=latestDay}
-  _=profile
-  writeJSON(w,http.StatusOK,response)
+  out:=recoveryResponse{Result:readiness.Calculate(input),LatestSleepHours:sleepNow,BaselineSleepHours:sleepBase,LatestHRV:hrvNow,BaselineHRV:hrvBase,LatestRestingHR:rhrNow,BaselineRestingHR:rhrBase,UpdatedAt:latestDay}
+  if loadRatio>0{out.LoadRatio=&loadRatio};writeJSON(w,http.StatusOK,out)
  }
 }
