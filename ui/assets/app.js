@@ -962,6 +962,10 @@
       byId("recovery-confidence").textContent = "Confidence " + (data.confidence ?? 0) + "%";
       byId("recovery-sleep").textContent = data.latest_sleep_hours == null ? "—" : formatNumber(data.latest_sleep_hours, 1) + " h";
       byId("recovery-sleep-baseline").textContent = data.baseline_sleep_hours == null ? "Building your personal baseline" : "Baseline " + formatNumber(data.baseline_sleep_hours, 1) + " h";
+      const sleep = data.latest_sleep;
+      byId("recovery-stages").textContent = sleep
+        ? "Deep " + durationLabel(sleep.deep_seconds) + " · REM " + durationLabel(sleep.rem_seconds) + " · Core " + durationLabel(sleep.core_seconds) + " · Awake " + durationLabel(sleep.awake_seconds)
+        : "Sleep stages will appear after the next import.";
       const signals = [];
       if (data.latest_hrv != null) signals.push("HRV " + formatNumber(data.latest_hrv, 1) + " ms" + (data.baseline_hrv == null ? "" : " (baseline " + formatNumber(data.baseline_hrv, 1) + ")"));
       if (data.latest_resting_heart_rate != null) signals.push("Resting HR " + formatNumber(data.latest_resting_heart_rate, 0) + " bpm" + (data.baseline_resting_heart_rate == null ? "" : " (baseline " + formatNumber(data.baseline_resting_heart_rate, 0) + ")"));
