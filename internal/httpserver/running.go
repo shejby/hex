@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ type runningSummaryResponse struct {
 	WeeklyRunGoal        int           `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64       `json:"weekly_distance_goal_km"`
 	LongRunGoalKM        float64       `json:"long_run_goal_km"`
+	AnnualDistanceKM     float64       `json:"annual_distance_km"`
+	AnnualDistanceGoalKM float64       `json:"annual_distance_goal_km"`
+	AnnualMilestoneKM    float64       `json:"annual_milestone_km"`
+	Year                 string        `json:"year"`
 	CurrentWeek          runningWeek   `json:"current_week"`
 	StreakWeeks          int           `json:"streak_weeks"`
 	StreakMinimumRuns    int           `json:"streak_minimum_runs"`
@@ -71,6 +76,8 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 		currentStart := weekStart(now)
 		firstStart := currentStart.AddDate(0, 0, -7*(runningSummaryWeeks-1))
 		progressStart := currentStart.AddDate(0, 0, -7*(runningProgressWeeks-1))
+		yearStart := time.Date(now.Year(), time.January, 1, 0, 0, 0, 0, location)
+		nextYearStart := yearStart.AddDate(1, 0, 0)
 		byWeek := make(map[string]*runningWeek, runningSummaryWeeks)
 		weeks := make([]runningWeek, 0, runningSummaryWeeks)
 		ranges := make([]storage.RunningWeekRange, 0, runningSummaryWeeks)
@@ -156,7 +163,14 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			writeReadError(w, err)
 			return
 		}
+		annualDistanceKM, annualErr := runningYearDistance(r.Context(), reader, yearStart, nextYearStart)
+		if annualErr != nil {
+			writeReadError(w, annualErr)
+			return
+		}
 		result := runningSummaryResponse{
+			Year: strconv.Itoa(now.Year()), AnnualDistanceKM: annualDistanceKM,
+			AnnualDistanceGoalKM: profile.AnnualDistanceGoalKM, AnnualMilestoneKM: profile.AnnualMilestoneKM,
 			Timezone: profile.Timezone, Unit: profile.DistanceUnit,
 			WeeklyRunGoal: profile.WeeklyRunGoal, WeeklyDistanceGoalKM: profile.WeeklyDistanceGoalKM,
 			LongRunGoalKM: profile.LongRunGoalKM, CurrentWeek: *current, StreakWeeks: streak,
@@ -282,4 +296,32 @@ func distanceKM(value *float64, unit string) float64 {
 	default:
 		return 0
 	}
+}
+
+func runningYearDistance(ctx context.Context, reader Reader, from, to time.Time) (float64, error) {
+	if aggregateReader, ok := reader.(interface {
+		AggregateRunningWeeks(context.Context, []storage.RunningWeekRange) ([]storage.RunningWeekAggregate, error)
+	}); ok {
+		items, err := aggregateReader.AggregateRunningWeeks(ctx, []storage.RunningWeekRange{{
+			Key: from.Format("2006"), Start: from.Format(time.RFC3339), End: to.Format(time.RFC3339),
+		}})
+		if err != nil {
+			return 0, fmt.Errorf("aggregate current-year running distance: %w", err)
+		}
+		if len(items) == 0 {
+			return 0, nil
+		}
+		return items[0].DistanceKM, nil
+	}
+	workouts, err := allWorkouts(ctx, reader, from.Format(time.RFC3339))
+	if err != nil {
+		return 0, err
+	}
+	var total float64
+	for _, workout := range workouts {
+		if isRunning(workout.Type) {
+			total += distanceKM(workout.Distance, workout.DistanceUnit)
+		}
+	}
+	return total, nil
 }

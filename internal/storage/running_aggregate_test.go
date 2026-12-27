@@ -56,6 +56,16 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 		t.Fatalf("unexpected SQL weekly aggregate: %+v", weeks)
 	}
 
+	year, err := store.AggregateRunningWeeks(ctx, []RunningWeekRange{{
+		Key: "2001", Start: "2001-01-01T00:00:00Z", End: "2002-01-01T00:00:00Z",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(year) != 1 || year[0].Runs != 3 || year[0].DistanceKM != 15 {
+		t.Fatalf("unexpected SQL annual aggregate: %+v", year)
+	}
+
 	activities, lastRun, latestLong, err := store.RunningProgress(ctx, "2001-02-01T00:00:00Z", "2001-02-05T00:00:00Z", 8)
 	if err != nil {
 		t.Fatal(err)
