@@ -928,7 +928,8 @@
       byId("recovery-score").textContent = data.readiness_score == null ? "—" : data.readiness_score + " / 100";
       byId("recovery-confidence").textContent = "Confidence " + (data.confidence ?? 0) + "%";
       byId("recovery-sleep").textContent = data.latest_sleep_hours == null ? "—" : formatNumber(data.latest_sleep_hours, 1) + " h";
-      byId("recovery-sleep-baseline").textContent = data.baseline_sleep_hours == null ? "Building your personal baseline" : "Baseline " + formatNumber(data.baseline_sleep_hours, 1) + " h";
+      const sleepScore = data.sleep_score == null ? "" : "Sleep score " + data.sleep_score + "/100 · ";
+      byId("recovery-sleep-baseline").textContent = sleepScore + (data.baseline_sleep_hours == null ? "Building your personal baseline" : "Baseline " + formatNumber(data.baseline_sleep_hours, 1) + " h");
       const sleep = data.latest_sleep;
       byId("recovery-stages").textContent = sleep
         ? "Deep " + durationLabel(sleep.deep_seconds) + " · REM " + durationLabel(sleep.rem_seconds) + " · Core " + durationLabel(sleep.core_seconds) + " · Awake " + durationLabel(sleep.awake_seconds)
