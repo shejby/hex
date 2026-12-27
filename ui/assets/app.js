@@ -50,10 +50,11 @@
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
       if (activeSettingsSection === "updates") {
-        loadUpdateStatus();
         if (!updateCheckStarted) {
           updateCheckStarted = true;
           checkForUpdates();
+        } else {
+          loadUpdateStatus();
         }
       }
     }
