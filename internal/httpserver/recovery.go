@@ -9,7 +9,7 @@ import (
  "github.com/shejby/hex/internal/readiness"
  "github.com/shejby/hex/internal/storage"
 )
-type RecoveryReader interface { GetRecoveryData(context.Context,string,int)(storage.RecoveryData,error) }
+type RecoveryReader interface { GetRecoveryData(context.Context,int64,string,int)(storage.RecoveryData,error) }
 type recoveryResponse struct {
  readiness.Result
  LatestSleepHours *float64 `json:"latest_sleep_hours,omitempty"`
@@ -27,10 +27,10 @@ func recoveryReadiness(reader Reader,profiles ProfileStore)http.HandlerFunc{
   profile,err:=profiles.GetProfile(r.Context());if err!=nil{writeReadError(w,err);return};location,locErr:=time.LoadLocation(profile.Timezone);if locErr!=nil{location=time.UTC}
   data,err:=store.GetRecoveryData(r.Context(),profile.ID,"",365);if err!=nil{writeReadError(w,err);return}
   sleep:=map[string]float64{}
-  for _,v:=range data.Sleep{t,e:=time.Parse(time.RFC3339Nano,v.SessionStart);if e==nil&&v.TotalSleepSeconds>0{sleep[t.In(location).Format("2006-01-02")]=v.TotalSleepSeconds/3600}}
+  for _,v:=range data.Sleep{t,e:=time.Parse(time.RFC3339Nano,v.SessionStart);if e==nil&&v.TotalSleepSeconds>0{sleep[t.In(location).Format("2006-01-02")]+=v.TotalSleepSeconds/3600}}
   metricDays:=map[string]map[string]float64{}
   metricCounts:=map[string]map[string]int{}
-  for _,v:=range data.Metrics{t,e:=time.Parse(time.RFC3339Nano,v.Timestamp);if e!=nil{continue};day:=t.UTC().Format("2006-01-02");if metricDays[v.Name]==nil{metricDays[v.Name]=map[string]float64{};metricCounts[v.Name]=map[string]int{}};metricDays[v.Name][day]+=v.Value;metricCounts[v.Name][day]++}
+  for _,v:=range data.Metrics{t,e:=time.Parse(time.RFC3339Nano,v.Timestamp);if e!=nil{continue};day:=t.In(location).Format("2006-01-02");if metricDays[v.Name]==nil{metricDays[v.Name]=map[string]float64{};metricCounts[v.Name]=map[string]int{}};metricDays[v.Name][day]+=v.Value;metricCounts[v.Name][day]++}
   for name,days:=range metricDays{for day,total:=range days{days[day]=total/float64(metricCounts[name][day])}}
   allDays:=map[string]bool{}
   for d:=range sleep{allDays[d]=true};for _,days:=range metricDays{for d:=range days{allDays[d]=true}}
