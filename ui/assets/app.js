@@ -49,7 +49,13 @@
     } else {
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
-      if (activeSettingsSection === "updates") loadUpdateStatus();
+      if (activeSettingsSection === "updates") {
+        loadUpdateStatus();
+        if (!updateCheckStarted) {
+          updateCheckStarted = true;
+          checkForUpdates();
+        }
+      }
     }
     if (options.syncUrl !== false) writeRoute({ view: "settings", section: activeSettingsSection }, options.replace === true);
   };
@@ -165,6 +171,7 @@
       event.preventDefault();
       const controls = Array.from(profileForm.querySelectorAll("input, select, button"));
       controls.forEach((control) => { control.disabled = true; });
+      byId("profile-message").hidden = false;
       byId("profile-message").textContent = "Saving profile…";
       byId("profile-message").classList.remove("error");
       try {
@@ -186,20 +193,23 @@
           showOnboardingConnect();
           await createIngestToken(true);
         } else {
+          byId("profile-message").hidden = false;
           byId("profile-message").textContent = "Saved · profile and running goals updated.";
           byId("profile-message").classList.remove("error");
           await loadRunningSummary();
         }
       } catch (error) {
+        byId("profile-message").hidden = false;
         byId("profile-message").textContent = "Save failed · " + (error.message || "Could not save profile.");
         byId("profile-message").classList.add("error");
       } finally { controls.forEach((control) => { control.disabled = false; }); }
     });
     profileForm.addEventListener("input", () => {
       if (profileSavedSnapshot && profileValues() !== profileSavedSnapshot) {
+        byId("profile-message").hidden = false;
         byId("profile-message").textContent = "Unsaved changes";
         byId("profile-message").classList.remove("error");
-      } else if (profileSavedSnapshot) byId("profile-message").textContent = "Saved";
+      } else if (profileSavedSnapshot) byId("profile-message").hidden = true;
     });
   }
   const initializeApp = async () => {
@@ -214,7 +224,8 @@
       byId("goal-annual").value = currentProfile.annual_distance_goal_km;
       byId("goal-milestone").value = currentProfile.annual_milestone_km ?? 100;
       profileSavedSnapshot = profileValues();
-      byId("profile-message").textContent = "Saved";
+      byId("profile-message").textContent = "";
+      byId("profile-message").hidden = true;
       byId("profile-title").textContent = currentProfile.name ? "Your profile" : "Make HEX yours";
       if (!currentProfile.onboarding_complete) {
         if (!currentProfile.name) { showOnboardingProfile(); return; }
@@ -353,6 +364,7 @@
   };
 
   let updatePollTimer = null;
+  let updateCheckStarted = false;
   let updateCheckResult = null;
   let updateRequestQueued = false;
   let updateInProgress = false;
@@ -425,6 +437,7 @@
     byId("update-message").classList.remove("error");
     byId("update-message").textContent = "Checking the official HEX release feed…";
     byId("update-release").hidden = true;
+    byId("update-confirmation").hidden = true;
     byId("apply-update").hidden = true;
     try {
       const info = await requestJSON("/api/updates");
@@ -437,9 +450,11 @@
       byId("update-release-notes").textContent = info.notes || "No release notes were provided.";
       byId("update-release").hidden = false;
       if (info.update_available) {
+        byId("update-confirmation").hidden = true;
         byId("update-message").textContent = "A newer stable release is available.";
         byId("apply-update").hidden = false;
       } else {
+        byId("update-confirmation").hidden = true;
         byId("update-message").textContent = "HEX is up to date.";
       }
       await loadUpdateStatus();
@@ -453,7 +468,15 @@
 
   const applyUpdate = async () => {
     if (!updateCheckResult || !updateCheckResult.update_available) return;
-    if (!window.confirm("Install " + updateCheckResult.latest_version + " now? HEX will restart briefly. The existing installer verifies release checksums and rolls back a failed upgrade.")) return;
+    byId("update-confirmation").hidden = false;
+    byId("update-confirmation-copy").textContent = "Install " + updateCheckResult.latest_version + " now? HEX will restart briefly. The verified installer will attempt to roll back if installation fails.";
+    byId("apply-update").hidden = true;
+    byId("confirm-update").focus();
+  };
+
+  const confirmApplyUpdate = async () => {
+    if (!updateCheckResult || !updateCheckResult.update_available) return;
+    byId("update-confirmation").hidden = true;
     const button = byId("apply-update");
     button.disabled = true;
     byId("update-message").classList.remove("error");
@@ -477,6 +500,12 @@
 
   byId("check-updates").addEventListener("click", checkForUpdates);
   byId("apply-update").addEventListener("click", applyUpdate);
+  byId("confirm-update").addEventListener("click", confirmApplyUpdate);
+  byId("cancel-update").addEventListener("click", () => {
+    byId("update-confirmation").hidden = true;
+    byId("apply-update").hidden = !updateCheckResult?.update_available;
+    byId("apply-update").focus();
+  });
   byId("reload-after-update").addEventListener("click", () => window.location.reload());
 
   const setMessage = (id, message, isError = false) => {
