@@ -25,6 +25,7 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 			{ID: "run-5k", Type: "running", StartDate: "2001-02-02T08:00:00Z", EndDate: "2001-02-02T08:30:00Z", Distance: &fiveKM, DistanceUnit: "km", Duration: &thirtyMinutes},
 			{ID: "run-10k", Type: "HKWorkoutActivityTypeRunning", StartDate: "2001-02-03T08:00:00Z", EndDate: "2001-02-03T09:00:00Z", Distance: &tenKM, DistanceUnit: "km", Duration: &oneHour},
 			{ID: "ride", Type: "cycling", StartDate: "2001-02-03T10:00:00Z", EndDate: "2001-02-03T10:10:00Z", Distance: &oneMile, DistanceUnit: "mi", Duration: &tenMinutes},
+			{ID: "run-no-distance", Type: "running", StartDate: "2001-02-04T08:00:00Z", EndDate: "2001-02-04T08:30:00Z"},
 		},
 	}
 	if _, err := store.Import(ctx, doc); err != nil {
@@ -35,7 +36,7 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if records.TotalRuns != 2 || records.LongestDistanceKM == nil || *records.LongestDistanceKM != 10 {
+	if records.TotalRuns != 3 || records.LongestDistanceKM == nil || *records.LongestDistanceKM != 10 {
 		t.Fatalf("unexpected SQL running records: %+v", records)
 	}
 	if records.FastestPaceSecondsKM == nil || *records.FastestPaceSecondsKM != 360 {
@@ -51,7 +52,7 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(weeks) != 1 || weeks[0].Runs != 2 || weeks[0].DistanceKM != 15 {
+	if len(weeks) != 1 || weeks[0].Runs != 3 || weeks[0].DistanceKM != 15 {
 		t.Fatalf("unexpected SQL weekly aggregate: %+v", weeks)
 	}
 
@@ -59,7 +60,7 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(activities) != 2 || lastRun != "2001-02-03T08:00:00Z" || latestLong == nil || latestLong.DistanceKM != 10 {
+	if len(activities) != 3 || lastRun != "2001-02-04T08:00:00Z" || latestLong == nil || latestLong.DistanceKM != 10 {
 		t.Fatalf("unexpected progress: activities=%+v last=%q long=%+v", activities, lastRun, latestLong)
 	}
 	if err := store.SetRunningAnalyticsCache(ctx, "Europe/Prague", []byte(`{"cached":true}`)); err != nil {
