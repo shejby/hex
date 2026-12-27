@@ -22,6 +22,7 @@ body { margin: 0; min-width: 320px; background: #f3f5f1; }
 .status-dot.ok { background: #31936b; }
 .status-dot.error { background: #c45c52; }
 .version { margin-left: 13px; padding-left: 16px; border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.build-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 main { padding: 58px 0 70px; }
 .intro { max-width: 660px; margin-bottom: 42px; }
 .eyebrow { margin: 0 0 13px; color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: .16em; }
