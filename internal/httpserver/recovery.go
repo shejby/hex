@@ -134,6 +134,7 @@ func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
 
 		// Compare the latest seven days of running distance with the preceding 28-day average week.
 		loadRatio := 0.0
+		inputLoadAvailable := false
 		from := latestDate.AddDate(0, 0, -28).Format(time.RFC3339)
 		to := latestDate.AddDate(0, 0, 1).Format(time.RFC3339)
 		workouts, _, listErr := reader.ListWorkouts(r.Context(), 100, 0, from, to)
@@ -156,10 +157,11 @@ func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			}
 			if prior > 0 {
 				loadRatio = recent / (prior / 4)
+				inputLoadAvailable = true
 			}
 		}
 
-		input := readiness.Input{LoadRatio: loadRatio}
+		input := readiness.Input{LoadRatio: loadRatio, LoadAvailable: inputLoadAvailable}
 		if sleepNow != nil {
 			input.SleepHours = *sleepNow
 		}
