@@ -1,0 +1,25 @@
+name: Format diagnostics
+
+on:
+  push:
+    branches: [feat/sleep-recovery-readiness]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Collect gofmt offenders
+        run: |
+          gofmt -l $(git ls-files '*.go') > gofmt-files.txt || true
+          cat gofmt-files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gofmt-diagnostics
+          path: gofmt-files.txt
