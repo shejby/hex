@@ -113,6 +113,7 @@ func newWithUpdateManager(importer Importer, updates UpdateManager) http.Handler
 	mux.HandleFunc("GET /api/running/efforts", runningEfforts(reader))
 	mux.HandleFunc("GET /api/running/diagnostics", runningDiagnostics(reader))
 	mux.HandleFunc("GET /api/running/analytics", runningAnalytics(reader, profiles))
+	mux.HandleFunc("GET /api/recovery/readiness", recoveryReadiness(reader, profiles))
 	return requestLogging(securityHeaders(mux))
 }
 
