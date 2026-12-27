@@ -81,6 +81,9 @@ grep -Fq '4-week average' ui/index.html
 
 grep -Fq 'window.location.hash.replace' ui/assets/app.js
 grep -Fq 'window.addEventListener("popstate", applyRoute)' ui/assets/app.js
+grep -Fq 'id="app-init-message"' ui/index.html
+grep -Fq 'showMainApp({ view: "overview", section: "profile" })' ui/assets/app.js
+! grep -A 6 -F 'const initializeApp = async () =>' ui/assets/app.js | grep -Fq 'showOnboardingProfile()'
 grep -Fq '"#/settings/"' ui/assets/app.js
 grep -Fq 'data-settings-target="connection"' ui/index.html
 grep -Fq 'selection.addRange(range)' ui/assets/app.js
