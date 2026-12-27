@@ -24,6 +24,7 @@ type recoveryResponse struct {
 	BaselineRestingHR  *float64 `json:"baseline_resting_heart_rate,omitempty"`
 	LoadRatio          *float64 `json:"training_load_ratio,omitempty"`
 	UpdatedAt          string   `json:"updated_at,omitempty"`
+	LatestSleep         *storage.SleepRecord `json:"latest_sleep,omitempty"`
 }
 
 func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
@@ -180,10 +181,14 @@ func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
 		if rhrBaseline != nil {
 			input.BaselineRestingHR = *rhrBaseline
 		}
+		var latestSleep *storage.SleepRecord
+		if len(data.Sleep) > 0 {
+			latestSleep = &data.Sleep[0]
+		}
 		response := recoveryResponse{
 			Result: readiness.Calculate(input), LatestSleepHours: sleepNow, BaselineSleepHours: sleepBaseline,
 			LatestHRV: hrvNow, BaselineHRV: hrvBaseline, LatestRestingHR: rhrNow,
-			BaselineRestingHR: rhrBaseline, UpdatedAt: latestDay,
+			BaselineRestingHR: rhrBaseline, UpdatedAt: latestDay, LatestSleep: latestSleep,
 		}
 		if inputLoadAvailable {
 			response.LoadRatio = &loadRatio
