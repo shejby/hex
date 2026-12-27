@@ -38,3 +38,13 @@ func TestSleepScoreIndependentOfOtherSignals(t *testing.T) {
 		t.Fatalf("readiness should be available from sleep alone: %+v", got)
 	}
 }
+
+func TestZeroRecentLoadIsStillAnAvailableSignal(t *testing.T) {
+	got := Calculate(Input{LoadAvailable: true, LoadRatio: 0})
+	if got.Confidence != 25 || len(got.Available) != 1 || got.Available[0] != "training_load" {
+		t.Fatalf("zero load was not counted as available: %+v", got)
+	}
+	if got.Readiness == nil || *got.Readiness != 100 {
+		t.Fatalf("zero load score=%v, want 100", got.Readiness)
+	}
+}
