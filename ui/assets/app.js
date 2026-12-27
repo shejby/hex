@@ -96,6 +96,8 @@
     byId("onboarding-connect-panel").hidden = false;
   };
   const showMainApp = (route = parseRoute()) => {
+    byId("app-init-message").hidden = true;
+    byId("app-init-message").textContent = "";
     byId("intro-panel").hidden = true;
     byId("onboarding-connect-panel").hidden = true;
     byId("primary-nav").hidden = false;
@@ -228,8 +230,13 @@
       showMainApp();
       await Promise.all([loadRunningSummary(), loadRecoveryReadiness(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
     } catch (error) {
-      showOnboardingProfile();
-      byId("profile-message").textContent = error.message || "Could not load HEX profile.";
+      // A failed profile request is not evidence that onboarding is incomplete.
+      // Keep navigation available and stay on Overview; do not rewrite the URL
+      // to #/settings/profile or hide the main navigation on transient API errors.
+      showMainApp({ view: "overview", section: "profile" });
+      const message = byId("app-init-message");
+      message.textContent = "Could not load the HEX profile. Check the server connection and reload the page. " + (error.message || "");
+      message.hidden = false;
     }
   };
   const showResult = (message, isError = false) => {
