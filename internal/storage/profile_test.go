@@ -18,7 +18,7 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.ID != 1 || p.ActivityFocus != "running" || p.DistanceUnit != "km" || p.WeeklyRunGoal != 3 || p.WeeklyDistanceGoalKM != 18 || p.AnnualDistanceGoalKM != 1000 || p.OnboardingComplete {
+	if p.ID != 1 || p.ActivityFocus != "running" || p.DistanceUnit != "km" || p.WeeklyRunGoal != 3 || p.WeeklyDistanceGoalKM != 18 || p.LongRunGoalKM != 12 || p.AnnualDistanceGoalKM != 1000 || p.OnboardingComplete {
 		t.Fatalf("unexpected defaults: %+v", p)
 	}
 	p.Name = "Synthetic Runner"
@@ -26,12 +26,13 @@ func TestProfileDefaultsAndUpdate(t *testing.T) {
 	p.DistanceUnit = "mi"
 	p.WeeklyRunGoal = 4
 	p.WeeklyDistanceGoalKM = 25
+	p.LongRunGoalKM = 16
 	p.AnnualDistanceGoalKM = 1200
 	updated, err := store.UpdateProfile(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 || updated.OnboardingComplete {
+	if updated.Name != "Synthetic Runner" || updated.DistanceUnit != "mi" || updated.WeeklyRunGoal != 4 || updated.LongRunGoalKM != 16 || updated.OnboardingComplete {
 		t.Fatalf("unexpected update: %+v", updated)
 	}
 	if err := store.CompleteOnboarding(context.Background()); err != nil {

@@ -53,6 +53,7 @@
           <label>Timezone <input id="profile-timezone" value="Europe/Prague" required></label>
           <label>Runs per week <input id="goal-runs" type="number" min="1" max="14" value="3" required></label>
           <label>Weekly distance (km) <input id="goal-weekly" type="number" min="0" max="1000" step="0.5" value="18" required></label>
+          <label>Long-run target (km) <input id="goal-long-run" type="number" min="0" max="1000" step="0.5" value="12" required><small class="muted">Set to 0 to disable target matching.</small></label>
           <label>Annual distance (km) <input id="goal-annual" type="number" min="0" max="100000" value="1000" required></label>
           <label>Annual milestone interval (km) <input id="goal-milestone" type="number" min="0" max="100000" step="1" value="100" required><small class="muted">Set to 0 to hide milestones.</small></label>
           <div class="profile-actions"><p id="profile-message" class="profile-save-state privacy-note" role="status" aria-live="polite">Saved · one local profile.</p><button type="submit">Save profile →</button></div>
@@ -150,7 +151,23 @@
             <article class="info-card running-stat"><h3>Runs</h3><p class="card-value" id="running-runs">—</p><div class="goal-track"><span id="running-runs-progress"></span></div><p class="muted" id="running-runs-goal"></p></article>
             <article class="info-card running-stat"><h3>Weekly streak</h3><p class="card-value" id="running-streak">—</p><p class="muted">Weeks with at least 2 runs</p></article>
           </div>
-          <div class="panel running-chart-panel"><div class="panel-heading"><div><h3>Weekly distance</h3><p class="muted">Last 12 weeks · rolling average over 4 weeks</p></div></div><div id="running-chart" class="running-chart" role="img" aria-label="Weekly running distance chart"></div><div class="running-legend"><span>Distance</span><span class="average-key">4-week average</span></div></div>
+          <div class="panel running-progress-panel">
+            <div class="panel-heading"><div><h3>Endurance progress</h3><p class="muted">Longest efforts and latest run meeting your long-run target</p></div></div>
+            <div class="running-stats">
+              <article class="info-card running-stat"><h3>Longest this week</h3><p class="card-value" id="running-longest-week">—</p><p class="muted" id="running-longest-week-meta"></p></article>
+              <article class="info-card running-stat"><h3>Longest · 8 weeks</h3><p class="card-value" id="running-longest-8w">—</p><p class="muted" id="running-longest-8w-meta"></p></article>
+              <article class="info-card running-stat"><h3>Latest long run</h3><p class="card-value" id="running-latest-long">—</p><p class="muted" id="running-latest-long-meta"></p></article>
+            </div>
+          </div>
+          <div class="panel running-progress-panel">
+            <div class="panel-heading"><div><h3>Recent activity</h3><p class="muted">Rolling windows · complementary to calendar weeks</p></div><span class="count-label" id="running-last-run">—</span></div>
+            <div class="running-stats">
+              <article class="info-card running-stat"><h3>Last 7 days</h3><p class="card-value" id="running-7d-distance">—</p><p class="muted" id="running-7d-runs"></p></article>
+              <article class="info-card running-stat"><h3>Last 28 days</h3><p class="card-value" id="running-28d-distance">—</p><p class="muted" id="running-28d-runs"></p></article>
+              <article class="info-card running-stat"><h3>Last run</h3><p class="card-value" id="running-days-since">—</p><p class="muted">Days since last run</p></article>
+            </div>
+          </div>
+          <div class="panel running-chart-panel"><div class="panel-heading"><div><h3>Weekly distance</h3><p class="muted">Last 12 weeks · 4-week average with 8-week trend</p></div></div><div id="running-chart" class="running-chart" role="img" aria-label="Weekly running distance chart"></div><div class="running-legend"><span>Distance</span><span class="average-key">4-week average</span><span class="average-8-key">8-week average</span></div></div>
           <section class="panel recovery-panel" aria-labelledby="recovery-title">
             <div class="panel-heading"><div><p class="eyebrow">RECOVERY</p><h3 id="recovery-title">Today's training guidance</h3></div><span class="count-label" id="recovery-updated">Waiting for data</span></div>
             <div id="recovery-message" class="inline-message" role="status" aria-live="polite">Loading recovery data…</div>

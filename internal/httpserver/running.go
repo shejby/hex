@@ -13,6 +13,7 @@ import (
 const (
 	runningStreakMinimum = 2
 	runningSummaryWeeks  = 16
+	runningProgressWeeks = 8
 )
 
 type runningWeek struct {
@@ -20,6 +21,12 @@ type runningWeek struct {
 	Runs           int      `json:"runs"`
 	DistanceKM     float64  `json:"distance_km"`
 	Average4WeekKM *float64 `json:"average_4_week_km,omitempty"`
+	Average8WeekKM *float64 `json:"average_8_week_km,omitempty"`
+}
+
+type runningWindow struct {
+	Runs       int     `json:"runs"`
+	DistanceKM float64 `json:"distance_km"`
 }
 
 type runningSummaryResponse struct {
@@ -27,10 +34,19 @@ type runningSummaryResponse struct {
 	Unit                 string        `json:"unit"`
 	WeeklyRunGoal        int           `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64       `json:"weekly_distance_goal_km"`
+	LongRunGoalKM        float64       `json:"long_run_goal_km"`
 	CurrentWeek          runningWeek   `json:"current_week"`
 	StreakWeeks          int           `json:"streak_weeks"`
 	StreakMinimumRuns    int           `json:"streak_minimum_runs"`
 	Weeks                []runningWeek `json:"weeks"`
+	LongestRunThisWeekKM float64       `json:"longest_run_this_week_km"`
+	LongestRun8WeeksKM   float64       `json:"longest_run_8_weeks_km"`
+	LongestRun8WeeksDate string        `json:"longest_run_8_weeks_date,omitempty"`
+	LatestLongRunKM      *float64      `json:"latest_long_run_km,omitempty"`
+	LatestLongRunDate    string        `json:"latest_long_run_date,omitempty"`
+	Last7Days            runningWindow `json:"last_7_days"`
+	Last28Days           runningWindow `json:"last_28_days"`
+	DaysSinceLastRun     *int          `json:"days_since_last_run,omitempty"`
 }
 
 func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
@@ -50,8 +66,11 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			return
 		}
 
-		currentStart := weekStart(time.Now().In(location))
+		now := time.Now().In(location)
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
+		currentStart := weekStart(now)
 		firstStart := currentStart.AddDate(0, 0, -7*(runningSummaryWeeks-1))
+		progressStart := currentStart.AddDate(0, 0, -7*(runningProgressWeeks-1))
 		byWeek := make(map[string]*runningWeek, runningSummaryWeeks)
 		weeks := make([]runningWeek, 0, runningSummaryWeeks)
 		ranges := make([]storage.RunningWeekRange, 0, runningSummaryWeeks)
@@ -62,11 +81,10 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			byWeek[key] = &runningWeek{StartDate: key}
 			weeks = append(weeks, *byWeek[key])
 			ranges = append(ranges, storage.RunningWeekRange{
-				Key:   key,
-				Start: start.Format(time.RFC3339),
-				End:   end.Format(time.RFC3339),
+				Key: key, Start: start.Format(time.RFC3339), End: end.Format(time.RFC3339),
 			})
 		}
+
 		if aggregateReader, ok := reader.(interface {
 			AggregateRunningWeeks(context.Context, []storage.RunningWeekRange) ([]storage.RunningWeekAggregate, error)
 		}); ok {
@@ -77,8 +95,7 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			}
 			for _, aggregate := range aggregates {
 				if bucket := byWeek[aggregate.Key]; bucket != nil {
-					bucket.Runs = aggregate.Runs
-					bucket.DistanceKM = aggregate.DistanceKM
+					bucket.Runs, bucket.DistanceKM = aggregate.Runs, aggregate.DistanceKM
 				}
 			}
 		} else {
@@ -110,6 +127,14 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 					weeks[i-1].DistanceKM + weeks[i].DistanceKM) / 4
 				weeks[i].Average4WeekKM = &average
 			}
+			if i >= 7 {
+				var total float64
+				for j := i - 7; j <= i; j++ {
+					total += weeks[j].DistanceKM
+				}
+				average := total / 8
+				weeks[i].Average8WeekKM = &average
+			}
 		}
 
 		current := byWeek[currentStart.Format("2006-01-02")]
@@ -124,17 +149,97 @@ func runningSummary(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			streak++
 		}
 
-		writeJSON(w, http.StatusOK, runningSummaryResponse{
-			Timezone:             profile.Timezone,
-			Unit:                 profile.DistanceUnit,
-			WeeklyRunGoal:        profile.WeeklyRunGoal,
-			WeeklyDistanceGoalKM: profile.WeeklyDistanceGoalKM,
-			CurrentWeek:          *current,
-			StreakWeeks:          streak,
-			StreakMinimumRuns:    runningStreakMinimum,
-			Weeks:                weeks,
-		})
+		activities, lastRun, latestLongRun, err := runningProgressData(
+			r.Context(), reader, progressStart, today.AddDate(0, 0, 1), profile.LongRunGoalKM,
+		)
+		if err != nil {
+			writeReadError(w, err)
+			return
+		}
+		result := runningSummaryResponse{
+			Timezone: profile.Timezone, Unit: profile.DistanceUnit,
+			WeeklyRunGoal: profile.WeeklyRunGoal, WeeklyDistanceGoalKM: profile.WeeklyDistanceGoalKM,
+			LongRunGoalKM: profile.LongRunGoalKM, CurrentWeek: *current, StreakWeeks: streak,
+			StreakMinimumRuns: runningStreakMinimum, Weeks: weeks,
+		}
+		sevenStart := today.AddDate(0, 0, -6)
+		twentyEightStart := today.AddDate(0, 0, -27)
+		for _, activity := range activities {
+			start, parseErr := time.Parse(time.RFC3339Nano, activity.StartDate)
+			if parseErr != nil {
+				continue
+			}
+			localStart := start.In(location)
+			if !localStart.Before(currentStart) && localStart.Before(today.AddDate(0, 0, 1)) &&
+				activity.DistanceKM > result.LongestRunThisWeekKM {
+				result.LongestRunThisWeekKM = activity.DistanceKM
+			}
+			if !localStart.Before(progressStart) && activity.DistanceKM > result.LongestRun8WeeksKM {
+				result.LongestRun8WeeksKM = activity.DistanceKM
+				result.LongestRun8WeeksDate = localStart.Format("2006-01-02")
+			}
+			if !localStart.Before(sevenStart) && localStart.Before(today.AddDate(0, 0, 1)) {
+				result.Last7Days.Runs++
+				result.Last7Days.DistanceKM += activity.DistanceKM
+			}
+			if !localStart.Before(twentyEightStart) && localStart.Before(today.AddDate(0, 0, 1)) {
+				result.Last28Days.Runs++
+				result.Last28Days.DistanceKM += activity.DistanceKM
+			}
+		}
+		if latestLongRun != nil {
+			result.LatestLongRunKM = &latestLongRun.DistanceKM
+			result.LatestLongRunDate = latestLongRun.StartDate
+		}
+		if lastRun != "" {
+			if last, parseErr := time.Parse(time.RFC3339Nano, lastRun); parseErr == nil {
+				local := last.In(location)
+				lastDate := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+				todayDate := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+				days := int(todayDate.Sub(lastDate).Hours() / 24)
+				if days < 0 {
+					days = 0
+				}
+				result.DaysSinceLastRun = &days
+			}
+		}
+		writeJSON(w, http.StatusOK, result)
 	}
+}
+
+func runningProgressData(ctx context.Context, reader Reader, from, to time.Time, longRunGoalKM float64) ([]storage.RunningActivity, string, *storage.RunningActivity, error) {
+	if source, ok := reader.(interface {
+		RunningProgress(context.Context, string, string, float64) ([]storage.RunningActivity, string, *storage.RunningActivity, error)
+	}); ok {
+		return source.RunningProgress(ctx, from.Format(time.RFC3339), to.Format(time.RFC3339), longRunGoalKM)
+	}
+	workouts, err := allWorkouts(ctx, reader, "")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	activities := make([]storage.RunningActivity, 0)
+	lastRun := ""
+	var latestLong *storage.RunningActivity
+	for _, workout := range workouts {
+		if !isRunning(workout.Type) {
+			continue
+		}
+		if lastRun == "" || workout.StartDate > lastRun {
+			lastRun = workout.StartDate
+		}
+		start, parseErr := time.Parse(time.RFC3339Nano, workout.StartDate)
+		if parseErr != nil {
+			continue
+		}
+		distance := distanceKM(workout.Distance, workout.DistanceUnit)
+		if !start.Before(from) && start.Before(to) {
+			activities = append(activities, storage.RunningActivity{StartDate: workout.StartDate, DistanceKM: distance})
+		}
+		if longRunGoalKM > 0 && distance >= longRunGoalKM && (latestLong == nil || workout.StartDate > latestLong.StartDate) {
+			latestLong = &storage.RunningActivity{StartDate: workout.StartDate, DistanceKM: distance}
+		}
+	}
+	return activities, lastRun, latestLong, nil
 }
 
 func allWorkouts(ctx context.Context, reader Reader, from string) ([]storage.WorkoutSummary, error) {

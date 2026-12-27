@@ -359,3 +359,21 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .recovery-panel .card-value { margin:12px 0 14px; font-size:27px; }
   .route-recommendation { padding:17px 16px; }
 }
+
+/* Compact endurance and rolling-window metrics in the running overview. */
+.running-progress-panel { margin-top:15px; padding:22px 24px 18px; }
+.running-progress-panel > .panel-heading { margin-bottom:13px; }
+.running-progress-panel h3 { margin:0; font-size:16px; }
+.running-progress-panel .muted { margin:5px 0 0; font-size:11px; }
+.running-progress-panel .running-stats { gap:12px; }
+.running-progress-panel .running-stat { min-height:125px; padding:16px 18px; }
+.running-progress-panel .card-value { margin:8px 0 6px; font-size:24px; }
+@media (max-width:650px) {
+ .running-progress-panel { padding:18px 14px; }
+ .running-progress-panel .running-stats { gap:8px; }
+ .running-progress-panel .running-stat { min-height:112px; padding:13px 12px; }
+ .running-progress-panel .card-value { font-size:21px; }
+}
+
+.running-legend .average-8-key::before { height:2px; vertical-align:middle; border-radius:0; background:#8296b1; }
+.running-average-8-path { fill:none; stroke:#8296b1; stroke-width:2; stroke-dasharray:5 4; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; }

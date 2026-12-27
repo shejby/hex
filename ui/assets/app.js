@@ -20,7 +20,7 @@
   const profileValues = () => JSON.stringify({
     name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
     timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
-    weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value),
+    weekly_distance_goal_km: Number(byId("goal-weekly").value), long_run_goal_km: Number(byId("goal-long-run").value), annual_distance_goal_km: Number(byId("goal-annual").value),
     annual_milestone_km: Number(byId("goal-milestone").value)
   });
   const validViews = new Set(["overview", "stats", "workouts", "import", "settings"]);
@@ -173,7 +173,7 @@
           body: JSON.stringify({
             name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
             timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
-            weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value), annual_milestone_km: Number(byId("goal-milestone").value)
+            weekly_distance_goal_km: Number(byId("goal-weekly").value), long_run_goal_km: Number(byId("goal-long-run").value), annual_distance_goal_km: Number(byId("goal-annual").value), annual_milestone_km: Number(byId("goal-milestone").value)
           })
         });
         const payload = await response.json().catch(() => ({}));
@@ -210,6 +210,7 @@
       byId("profile-timezone").value = currentProfile.timezone || "Europe/Prague";
       byId("goal-runs").value = currentProfile.weekly_run_goal;
       byId("goal-weekly").value = currentProfile.weekly_distance_goal_km;
+      byId("goal-long-run").value = currentProfile.long_run_goal_km ?? 12;
       byId("goal-annual").value = currentProfile.annual_distance_goal_km;
       byId("goal-milestone").value = currentProfile.annual_milestone_km ?? 100;
       profileSavedSnapshot = profileValues();
@@ -917,6 +918,19 @@
       byId("running-runs-goal").textContent = summary.current_week.runs + " of " + summary.weekly_run_goal + " runs";
       byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
       byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
+      const longRunTarget = summary.long_run_goal_km * factor;
+      byId("running-longest-week").textContent = formatNumber(summary.longest_run_this_week_km * factor, 1) + " " + unit;
+      byId("running-longest-week-meta").textContent = longRunTarget > 0 ? "Target " + formatNumber(longRunTarget, 1) + " " + unit : "Current Monday–Sunday week";
+      byId("running-longest-8w").textContent = formatNumber(summary.longest_run_8_weeks_km * factor, 1) + " " + unit;
+      byId("running-longest-8w-meta").textContent = summary.longest_run_8_weeks_date ? formatDate(summary.longest_run_8_weeks_date) : "No runs recorded";
+      byId("running-latest-long").textContent = summary.latest_long_run_km == null ? "—" : formatNumber(summary.latest_long_run_km * factor, 1) + " " + unit;
+      byId("running-latest-long-meta").textContent = summary.latest_long_run_date ? formatDate(summary.latest_long_run_date) : (longRunTarget > 0 ? "No run has reached " + formatNumber(longRunTarget, 1) + " " + unit : "Long-run target disabled");
+      byId("running-7d-distance").textContent = formatNumber(summary.last_7_days.distance_km * factor, 1) + " " + unit;
+      byId("running-7d-runs").textContent = summary.last_7_days.runs + (summary.last_7_days.runs === 1 ? " run" : " runs");
+      byId("running-28d-distance").textContent = formatNumber(summary.last_28_days.distance_km * factor, 1) + " " + unit;
+      byId("running-28d-runs").textContent = summary.last_28_days.runs + (summary.last_28_days.runs === 1 ? " run" : " runs");
+      byId("running-days-since").textContent = summary.days_since_last_run == null ? "—" : String(summary.days_since_last_run);
+      byId("running-last-run").textContent = summary.days_since_last_run == null ? "No runs yet" : summary.days_since_last_run === 0 ? "Last run today" : "Last run " + summary.days_since_last_run + "d ago";
       renderRunningChart(summary.weeks.slice(-12), factor, unit);
       message.hidden = true;
       content.hidden = false;
@@ -1097,7 +1111,8 @@
     chart.replaceChildren();
     const maxDistance = Math.max(1,
       ...weeks.map((week) => week.distance_km * factor),
-      ...weeks.map((week) => (week.average_4_week_km || 0) * factor));
+      ...weeks.map((week) => (week.average_4_week_km || 0) * factor),
+      ...weeks.map((week) => (week.average_8_week_km || 0) * factor));
     const axis = document.createElement("div");
     axis.className = "running-chart-axis";
     for (const value of [maxDistance, maxDistance / 2, 0]) {
@@ -1116,6 +1131,7 @@
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     const coords = [];
+    const coords8 = [];
     weeks.forEach((week, index) => {
       const column = document.createElement("div");
       column.className = "running-week";
@@ -1132,6 +1148,12 @@
         const y = 100 - average / maxDistance * 100;
         coords.push((coords.length ? "L" : "M") + x + " " + y);
       }
+      if (week.average_8_week_km != null) {
+        const average8 = week.average_8_week_km * factor;
+        const x8 = weeks.length === 1 ? 600 : index / (weeks.length - 1) * 1200;
+        const y8 = 100 - average8 / maxDistance * 100;
+        coords8.push((coords8.length ? "L" : "M") + x8 + " " + y8);
+      }
       const label = document.createElement("small");
       const date = new Date(week.start_date + "T12:00:00");
       label.textContent = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
@@ -1143,6 +1165,12 @@
       path.setAttribute("d", coords.join(" "));
       path.setAttribute("class", "running-average-path");
       svg.appendChild(path);
+    }
+    if (coords8.length > 1) {
+      const path8 = document.createElementNS(svgNS, "path");
+      path8.setAttribute("d", coords8.join(" "));
+      path8.setAttribute("class", "running-average-8-path");
+      svg.appendChild(path8);
     }
     plot.append(columns, svg);
     chart.append(axis, plot);
