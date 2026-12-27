@@ -394,6 +394,27 @@ func (s *Store) AggregateRunningWeeks(ctx context.Context, ranges []RunningWeekR
 	return result, nil
 }
 
+type RunningActivity struct { StartDate string; DistanceKM float64 }
+
+// RunningProgress reads a bounded recent window and uses SQL lookups for the latest run and latest configured long run.
+func (s *Store) RunningProgress(ctx context.Context, from, to string, longRunGoalKM float64) ([]RunningActivity, string, *RunningActivity, error) {
+ const expr = `CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))
+ WHEN 'm' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0 WHEN 'meter' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0 WHEN 'meters' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0 WHEN 'metre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0 WHEN 'metres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0
+ WHEN 'mi' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)*1.609344 WHEN 'mile' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)*1.609344 WHEN 'miles' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)*1.609344
+ WHEN 'km' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) WHEN 'kilometer' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) WHEN 'kilometers' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) WHEN 'kilometre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) WHEN 'kilometres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL) ELSE 0 END`
+ rows,err:=s.db.QueryContext(ctx,`SELECT start_date, `+expr+` FROM workouts WHERE (lower(trim(workout_type))='running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning') AND julianday(start_date)>=julianday(?) AND julianday(start_date)<julianday(?) ORDER BY julianday(start_date)`,from,to)
+ if err!=nil{return nil,"",nil,fmt.Errorf("query recent running activity: %w",err)}
+ defer rows.Close();activities:=make([]RunningActivity,0)
+ for rows.Next(){var a RunningActivity;if err:=rows.Scan(&a.StartDate,&a.DistanceKM);err!=nil{return nil,"",nil,fmt.Errorf("scan recent running activity: %w",err)};activities=append(activities,a)}
+ if err:=rows.Err();err!=nil{return nil,"",nil,fmt.Errorf("iterate recent running activity: %w",err)}
+ var last sql.NullString
+ err=s.db.QueryRowContext(ctx,`SELECT start_date FROM workouts WHERE lower(trim(workout_type))='running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning' ORDER BY julianday(start_date) DESC LIMIT 1`).Scan(&last)
+ if err!=nil&&!errors.Is(err,sql.ErrNoRows){return nil,"",nil,fmt.Errorf("find latest running activity: %w",err)}
+ var latest *RunningActivity
+ if longRunGoalKM>0 {var a RunningActivity;q:=`SELECT start_date, `+expr+` FROM workouts WHERE (lower(trim(workout_type))='running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning') AND `+expr+`>=? ORDER BY julianday(start_date) DESC LIMIT 1`;if e:=s.db.QueryRowContext(ctx,q,longRunGoalKM).Scan(&a.StartDate,&a.DistanceKM);e==nil{latest=&a}else if !errors.Is(e,sql.ErrNoRows){return nil,"",nil,fmt.Errorf("find latest long run: %w",e)}}
+ lastDate:="";if last.Valid{lastDate=last.String};return activities,lastDate,latest,nil
+}
+
 type RunningRoute struct {
 	WorkoutID int64
 	StartDate string
