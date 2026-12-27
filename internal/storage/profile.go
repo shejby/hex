@@ -17,7 +17,7 @@ type Profile struct {
 	Timezone             string  `json:"timezone"`
 	WeeklyRunGoal        int     `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
-	LongRunGoalKM float64 `json:"long_run_goal_km"`
+	LongRunGoalKM          float64 `json:"long_run_goal_km"`
 	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
 	AnnualMilestoneKM    float64 `json:"annual_milestone_km"`
 	OnboardingComplete   bool    `json:"onboarding_complete"`
@@ -58,7 +58,9 @@ func (s *Store) UpdateProfile(ctx context.Context, p Profile) (Profile, error) {
 	if p.WeeklyDistanceGoalKM < 0 || p.WeeklyDistanceGoalKM > 1000 {
 		return Profile{}, errors.New("weekly distance goal must be between 0 and 1000 km")
 	}
-	if p.LongRunGoalKM < 0 || p.LongRunGoalKM > 1000 { return Profile{}, errors.New("long run goal must be between 0 and 1000 km") }
+	if p.LongRunGoalKM < 0 || p.LongRunGoalKM > 1000 {
+		return Profile{}, errors.New("long run goal must be between 0 and 1000 km")
+	}
 	if p.AnnualDistanceGoalKM < 0 || p.AnnualDistanceGoalKM > 100000 {
 		return Profile{}, errors.New("annual distance goal must be between 0 and 100000 km")
 	}
