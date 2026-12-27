@@ -15,6 +15,7 @@ type Input struct {
 	RestingHR          float64
 	BaselineRestingHR  float64
 	LoadRatio          float64
+	LoadAvailable      bool
 }
 
 type Result struct {
@@ -53,7 +54,7 @@ func Calculate(in Input) Result {
 	} else {
 		missing = append(missing, "resting_heart_rate")
 	}
-	if in.LoadRatio > 0 {
+	if in.LoadAvailable || in.LoadRatio > 0 {
 		value := clamp(100-100*math.Max(0, in.LoadRatio-1)/.75, 0, 100)
 		load = &value
 		available = append(available, "training_load")
