@@ -129,6 +129,10 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("close source document: %w", closeErr)
 	}
+	if err := markRecoveryImport(ctx, tx, importID); err != nil {
+		removeArchiveOnFailure()
+		return ImportResult{}, fmt.Errorf("mark recovery import: %w", err)
+	}
 	_, err = tx.ExecContext(ctx, "UPDATE imports SET export_date=?, range_start=?, range_end=?, workout_count=? WHERE id=?", doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, workoutCount, importID)
 	if err != nil {
 		removeArchiveOnFailure()
