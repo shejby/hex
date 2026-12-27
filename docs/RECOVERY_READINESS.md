@@ -13,7 +13,7 @@ The full-export streaming importer now reads:
 - `metrics` → `Heart Rate Variability`: daily values in milliseconds.
 - `metrics` → `Resting Heart Rate`: daily values in beats per minute.
 
-Other top-level metric groups and category metrics continue to be skipped by the streaming parser. Original export archives remain unchanged. Sleep sessions and the two selected recovery metrics are written transactionally alongside workout indexing, and repeated imports update matching records rather than duplicating them.
+Other top-level metric groups and category metrics continue to be skipped by the streaming parser. Original export archives remain unchanged. Sleep sessions and the two selected recovery metrics are written transactionally alongside workout indexing, and repeated imports update matching records rather than duplicating them. On upgrade, HEX backfills these tables from previously archived imports; the original exports are not modified.
 
 ## Baselines and recommendation
 
