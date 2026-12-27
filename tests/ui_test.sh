@@ -91,5 +91,14 @@ grep -Fq 'id="update-release-notes"' ui/index.html
 grep -Fq 'fetch("/api/updates", { method: "POST", cache: "no-store" })' ui/assets/app.js
 grep -Fq 'window.setTimeout(() => pollUpdateStatus' ui/assets/app.js
 grep -Fq 'target="_blank" rel="noopener noreferrer"' ui/index.html
+grep -Fq 'id="app-version" href="#/settings/updates"' ui/index.html
+grep -Fq 'id="update-confirmation"' ui/index.html
+grep -Fq 'id="confirm-update"' ui/index.html
+grep -Fq 'id="cancel-update"' ui/index.html
+grep -Fq 'let updateCheckStarted = false' ui/assets/app.js
+grep -Fq 'checkForUpdates();' ui/assets/app.js
+! grep -Fq 'window.confirm("Install "' ui/assets/app.js
+grep -Fq 'id="profile-message" class="profile-save-state privacy-note" role="status" aria-live="polite" hidden' ui/index.html
+grep -Fq '.settings-nav button.active' ui/assets/app.css
 
 echo "UI checks passed."
