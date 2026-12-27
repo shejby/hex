@@ -283,7 +283,7 @@
   const overviewCache = new Map();
   const overviewCachePaths = new Set([
     "/api/profile", "/api/running/summary", "/api/running/records",
-    "/api/running/efforts", "/api/running/diagnostics", "/api/running/analytics", "/api/recovery/readiness", "/api/recovery/readiness"
+    "/api/running/efforts", "/api/running/diagnostics", "/api/running/analytics", "/api/recovery/readiness"
   ]);
   const invalidateOverviewCache = () => overviewCache.clear();
   const requestJSON = async (url) => {
