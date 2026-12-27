@@ -226,7 +226,9 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 			return ImportResult{}, fmt.Errorf("store workout: %w", err)
 		}
 	}
-	if err := s.saveHealthData(ctx, tx, profileID, doc); err != nil { return ImportResult{}, err }
+	if err := s.saveHealthData(ctx, tx, profileID, doc); err != nil {
+		return ImportResult{}, err
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM running_analytics_cache"); err != nil {
 		return ImportResult{}, fmt.Errorf("invalidate running analytics cache: %w", err)
 	}
