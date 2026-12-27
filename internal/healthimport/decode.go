@@ -50,7 +50,7 @@ func Decode(r io.Reader,maxBytes int64)(Document,error){
  if len(bytes.TrimSpace(probe.DateRange))==0||len(metricJSON)==0||metricJSON[0]!='['{return Document{},ErrUnsupportedFormat}
  var doc Document;if err:=json.Unmarshal(data,&doc);err!=nil{return Document{},fmt.Errorf("%w: %v",ErrInvalidJSON,err)}
  if err:=validateDocument(doc);err!=nil{return Document{},err}
- doc.Raw=append(json.RawMessage(nil),data...);return doc,nil
+ doc.HealthMetrics=decodeRecoveryMetrics(doc.Metrics);doc.Raw=append(json.RawMessage(nil),data...);return doc,nil
 }
 func validateDocument(doc Document)error{
  if _,err:=parseTimestamp("export_date",doc.ExportDate);err!=nil{return fmt.Errorf("%w: %v",ErrInvalidDocument,err)}
@@ -64,4 +64,19 @@ func validateDocument(doc Document)error{
 func parseTimestamp(field,value string)(time.Time,error){
  if value==""{return time.Time{},fmt.Errorf("%s is required",field)}
  t,err:=time.Parse(time.RFC3339Nano,value);if err!=nil{return time.Time{},fmt.Errorf("%s must be an RFC 3339 timestamp",field)};return t,nil
+}
+
+func decodeRecoveryMetrics(raw json.RawMessage) []HealthMetric {
+ var metrics []struct {
+  DisplayName string `json:"display_name"`
+  Unit string `json:"unit"`
+  DataPoints []struct { Timestamp string `json:"timestamp"`; StartDate string `json:"start_date"`; Value float64 `json:"value"`; Unit string `json:"unit"` } `json:"data_points"`
+ }
+ if json.Unmarshal(raw,&metrics)!=nil{return nil}
+ out:=make([]HealthMetric,0)
+ for _,m:=range metrics{
+  if m.DisplayName!="Heart Rate Variability"&&m.DisplayName!="Resting Heart Rate"{continue}
+  for _,p:=range m.DataPoints{ts:=p.Timestamp;if ts==""{ts=p.StartDate};if _,err:=time.Parse(time.RFC3339Nano,ts);err!=nil{continue};unit:=p.Unit;if unit==""{unit=m.Unit};out=append(out,HealthMetric{Name:m.DisplayName,Timestamp:ts,Value:p.Value,Unit:unit})}
+ }
+ return out
 }
