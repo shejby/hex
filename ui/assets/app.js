@@ -1111,7 +1111,8 @@
     chart.replaceChildren();
     const maxDistance = Math.max(1,
       ...weeks.map((week) => week.distance_km * factor),
-      ...weeks.map((week) => (week.average_4_week_km || 0) * factor));
+      ...weeks.map((week) => (week.average_4_week_km || 0) * factor),
+      ...weeks.map((week) => (week.average_8_week_km || 0) * factor));
     const axis = document.createElement("div");
     axis.className = "running-chart-axis";
     for (const value of [maxDistance, maxDistance / 2, 0]) {
@@ -1130,6 +1131,7 @@
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     const coords = [];
+    const coords8 = [];
     weeks.forEach((week, index) => {
       const column = document.createElement("div");
       column.className = "running-week";
@@ -1146,6 +1148,12 @@
         const y = 100 - average / maxDistance * 100;
         coords.push((coords.length ? "L" : "M") + x + " " + y);
       }
+      if (week.average_8_week_km != null) {
+        const average8 = week.average_8_week_km * factor;
+        const x8 = weeks.length === 1 ? 600 : index / (weeks.length - 1) * 1200;
+        const y8 = 100 - average8 / maxDistance * 100;
+        coords8.push((coords8.length ? "L" : "M") + x8 + " " + y8);
+      }
       const label = document.createElement("small");
       const date = new Date(week.start_date + "T12:00:00");
       label.textContent = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
@@ -1157,6 +1165,12 @@
       path.setAttribute("d", coords.join(" "));
       path.setAttribute("class", "running-average-path");
       svg.appendChild(path);
+    }
+    if (coords8.length > 1) {
+      const path8 = document.createElementNS(svgNS, "path");
+      path8.setAttribute("d", coords8.join(" "));
+      path8.setAttribute("class", "running-average-8-path");
+      svg.appendChild(path8);
     }
     plot.append(columns, svg);
     chart.append(axis, plot);
