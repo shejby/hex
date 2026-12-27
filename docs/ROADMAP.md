@@ -46,6 +46,7 @@ The roadmap is intentionally incremental. Each phase should leave the project in
 - [x] Split the UI into Overview, Workouts, Import, and Settings views.
 - [x] Show import history and status from read APIs.
 - [x] Show a date-filterable, paginated workout list.
+- [ ] Rename the workout list to Activity log and show interactive GPS maps in activity details; defer heatmaps to a later iteration.
 - [x] Show workout details.
 - [x] Add weekly running goals, streaks, and a four-week moving average.
 - [x] Keep the UI plain HTML/CSS/JavaScript without a frontend build pipeline.

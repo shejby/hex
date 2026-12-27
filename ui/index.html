@@ -7,6 +7,7 @@
   <meta name="description" content="HEX — personal health data, under your control.">
   <title>HEX · Health data, under your control</title>
   <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="/assets/app.js" defer></script>
   <script src="/assets/analytics.js" defer></script>
 </head>
@@ -25,7 +26,7 @@
     <nav class="primary-nav" id="primary-nav" aria-label="Main navigation" hidden>
       <button type="button" data-view-target="overview" class="active">Overview</button>
       <button type="button" data-view-target="stats">Stats</button>
-      <button type="button" data-view-target="workouts">Workouts</button>
+      <button type="button" data-view-target="workouts">Activity log</button>
       <button type="button" data-view-target="import">Import</button>
       <button type="button" data-view-target="settings">Settings</button>
     </nav>
@@ -208,8 +209,8 @@
       <section class="data-section" data-app-view="workouts" aria-labelledby="workouts-title" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">YOUR DATA</p>
-            <h2 id="workouts-title">Workouts</h2>
+            <p class="eyebrow">YOUR ACTIVITIES</p>
+            <h2 id="workouts-title">Activity log</h2>
           </div>
           <span class="count-label" id="workout-count">Loading…</span>
         </div>
@@ -243,7 +244,7 @@
 
       <section class="data-section workout-detail-section" data-app-view="workouts" id="workout-detail-section" aria-labelledby="workout-detail-title" hidden>
         <div class="section-heading">
-          <div><p class="eyebrow">WORKOUT</p><h2 id="workout-detail-title">Workout details</h2></div>
+          <div><p class="eyebrow">WORKOUT</p><h2 id="workout-detail-title">Activity details</h2></div>
           <button class="button-quiet" id="workout-detail-close" type="button">Close</button>
         </div>
         <div class="panel detail-panel">

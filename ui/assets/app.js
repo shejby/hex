@@ -502,6 +502,100 @@
     byId("workout-detail-content").appendChild(card);
   };
 
+  const leafletLoader = { promise: null };
+  const ensureLeaflet = () => {
+    if (window.L) return Promise.resolve(window.L);
+    if (!leafletLoader.promise) {
+      leafletLoader.promise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+        script.crossOrigin = "";
+        script.onload = () => window.L ? resolve(window.L) : reject(new Error("Map library did not initialize."));
+        script.onerror = () => reject(new Error("Could not load the map library. Check the network connection."));
+        document.head.appendChild(script);
+      });
+    }
+    return leafletLoader.promise;
+  };
+
+  const routeCoordinates = (route) => {
+    const points = [];
+    const visit = (value, depth = 0, coordinateArray = false) => {
+      if (depth > 8 || value == null) return;
+      if (Array.isArray(value)) {
+        if (coordinateArray && value.length >= 2 && Number.isFinite(Number(value[0])) && Number.isFinite(Number(value[1]))) {
+          points.push({ lat: Number(value[1]), lon: Number(value[0]) });
+          return;
+        }
+        for (const item of value) visit(item, depth + 1, false);
+        return;
+      }
+      if (typeof value !== "object") return;
+      const lat = value.latitude ?? value.lat;
+      const lon = value.longitude ?? value.lon ?? value.lng;
+      if (lat != null && lon != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
+        points.push({ lat: Number(lat), lon: Number(lon) });
+        return;
+      }
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "coordinates" && Array.isArray(child)) visit(child, depth + 1, true);
+        else if (child && typeof child === "object") visit(child, depth + 1, false);
+      }
+    };
+    visit(route);
+    return points.filter((point) => point.lat >= -90 && point.lat <= 90 && point.lon >= -180 && point.lon <= 180);
+  };
+
+  const renderWorkoutMap = async (route) => {
+    const coordinates = routeCoordinates(route);
+    const section = document.createElement("section");
+    section.className = "detail-block detail-map-block";
+    const heading = document.createElement("div");
+    heading.className = "detail-map-heading";
+    const title = document.createElement("h3");
+    title.textContent = "Route";
+    const count = document.createElement("span");
+    count.className = "muted";
+    count.textContent = coordinates.length.toLocaleString() + " GPS points";
+    heading.append(title, count);
+    section.appendChild(heading);
+    const mapElement = document.createElement("div");
+    mapElement.className = "activity-map";
+    mapElement.setAttribute("role", "img");
+    mapElement.setAttribute("aria-label", "GPS route map");
+    section.appendChild(mapElement);
+    const attribution = document.createElement("p");
+    attribution.className = "map-attribution";
+    attribution.textContent = "Map tiles © OpenStreetMap contributors. Viewing this map sends tile requests to the public tile provider.";
+    section.appendChild(attribution);
+    byId("workout-detail-content").appendChild(section);
+    if (coordinates.length < 2) {
+      mapElement.textContent = coordinates.length ? "Not enough GPS points to draw this route." : "GPS data is present, but no supported coordinate pairs were found.";
+      mapElement.classList.add("activity-map-empty");
+      return;
+    }
+    mapElement.textContent = "Loading map…";
+    try {
+      const L = await ensureLeaflet();
+      if (!mapElement.isConnected) return;
+      mapElement.textContent = "";
+      const map = L.map(mapElement, { scrollWheelZoom: false, preferCanvas: true });
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+      const latLngs = coordinates.map((point) => [point.lat, point.lon]);
+      const line = L.polyline(latLngs, { color: "#216b4b", weight: 5, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(map);
+      L.circleMarker(latLngs[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#218c5b", fillOpacity: 1 }).addTo(map).bindTooltip("Start");
+      L.circleMarker(latLngs[latLngs.length - 1], { radius: 6, color: "#fff", weight: 2, fillColor: "#d45b45", fillOpacity: 1 }).addTo(map).bindTooltip("Finish");
+      map.fitBounds(line.getBounds(), { padding: [24, 24] });
+      requestAnimationFrame(() => map.invalidateSize());
+    } catch (error) {
+      mapElement.textContent = error.message || "Could not display this route.";
+      mapElement.classList.add("activity-map-empty");
+    }
+  };
+
   const loadWorkoutDetail = async (id) => {
     const section = byId("workout-detail-section");
     const content = byId("workout-detail-content");
@@ -571,13 +665,7 @@
       detailJSON("Derived totals", workout.derived_totals);
       detailJSON("Workout events", workout.events);
       const route = workout.route;
-      const routePoints = Array.isArray(route) ? route.length : route && Array.isArray(route.points) ? route.points.length : route && Array.isArray(route.locations) ? route.locations.length : null;
-      if (routePoints !== null && routePoints > 0) {
-        const routeNote = document.createElement("p");
-        routeNote.className = "detail-route-note";
-        routeNote.textContent = "GPS route stored · " + routePoints + " points. Coordinates are not displayed in this view.";
-        content.appendChild(routeNote);
-      }
+      if (Array.isArray(route) && route.length > 0) await renderWorkoutMap(route);
       detailJSON("Source metadata", workout.source);
       message.hidden = true;
       content.hidden = false;
