@@ -66,7 +66,7 @@ func Calculate(in Input) Result {
  if len(result.Reasons)==0 {result.Reasons=append(result.Reasons,"Recovery signals are close to your personal baselines.")}
  complete:=len(missing)==0
  switch {
- case score<35: result.Recommendation="SKIP"
+ case score<35 && len(available)>=2: result.Recommendation="SKIP"
  case complete && score>=78 && in.LoadRatio<=1.15 && in.SleepHours>=in.BaselineSleepHours*.9: result.Recommendation="LONG"
  case complete && score>=65 && in.LoadRatio<=1.3: result.Recommendation="HARD"
  default:
