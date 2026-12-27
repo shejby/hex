@@ -20,7 +20,7 @@
   const profileValues = () => JSON.stringify({
     name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
     timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
-    weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value),
+    weekly_distance_goal_km: Number(byId("goal-weekly").value), long_run_goal_km: Number(byId("goal-long-run").value), annual_distance_goal_km: Number(byId("goal-annual").value),
     annual_milestone_km: Number(byId("goal-milestone").value)
   });
   const validViews = new Set(["overview", "stats", "workouts", "import", "settings"]);
@@ -173,7 +173,7 @@
           body: JSON.stringify({
             name: byId("profile-name").value, distance_unit: byId("profile-unit").value,
             timezone: byId("profile-timezone").value, weekly_run_goal: Number(byId("goal-runs").value),
-            weekly_distance_goal_km: Number(byId("goal-weekly").value), annual_distance_goal_km: Number(byId("goal-annual").value), annual_milestone_km: Number(byId("goal-milestone").value)
+            weekly_distance_goal_km: Number(byId("goal-weekly").value), long_run_goal_km: Number(byId("goal-long-run").value), annual_distance_goal_km: Number(byId("goal-annual").value), annual_milestone_km: Number(byId("goal-milestone").value)
           })
         });
         const payload = await response.json().catch(() => ({}));
@@ -210,6 +210,7 @@
       byId("profile-timezone").value = currentProfile.timezone || "Europe/Prague";
       byId("goal-runs").value = currentProfile.weekly_run_goal;
       byId("goal-weekly").value = currentProfile.weekly_distance_goal_km;
+      byId("goal-long-run").value = currentProfile.long_run_goal_km ?? 12;
       byId("goal-annual").value = currentProfile.annual_distance_goal_km;
       byId("goal-milestone").value = currentProfile.annual_milestone_km ?? 100;
       profileSavedSnapshot = profileValues();
@@ -917,6 +918,19 @@
       byId("running-runs-goal").textContent = summary.current_week.runs + " of " + summary.weekly_run_goal + " runs";
       byId("running-runs-progress").style.width = Math.min(100, summary.current_week.runs / summary.weekly_run_goal * 100) + "%";
       byId("running-streak").textContent = summary.streak_weeks + (summary.streak_weeks === 1 ? " week" : " weeks");
+      const longRunTarget = summary.long_run_goal_km * factor;
+      byId("running-longest-week").textContent = formatNumber(summary.longest_run_this_week_km * factor, 1) + " " + unit;
+      byId("running-longest-week-meta").textContent = longRunTarget > 0 ? "Target " + formatNumber(longRunTarget, 1) + " " + unit : "Current Monday–Sunday week";
+      byId("running-longest-8w").textContent = formatNumber(summary.longest_run_8_weeks_km * factor, 1) + " " + unit;
+      byId("running-longest-8w-meta").textContent = summary.longest_run_8_weeks_date ? formatDate(summary.longest_run_8_weeks_date) : "No runs recorded";
+      byId("running-latest-long").textContent = summary.latest_long_run_km == null ? "—" : formatNumber(summary.latest_long_run_km * factor, 1) + " " + unit;
+      byId("running-latest-long-meta").textContent = summary.latest_long_run_date ? formatDate(summary.latest_long_run_date) : (longRunTarget > 0 ? "No run has reached " + formatNumber(longRunTarget, 1) + " " + unit : "Long-run target disabled");
+      byId("running-7d-distance").textContent = formatNumber(summary.last_7_days.distance_km * factor, 1) + " " + unit;
+      byId("running-7d-runs").textContent = summary.last_7_days.runs + (summary.last_7_days.runs === 1 ? " run" : " runs");
+      byId("running-28d-distance").textContent = formatNumber(summary.last_28_days.distance_km * factor, 1) + " " + unit;
+      byId("running-28d-runs").textContent = summary.last_28_days.runs + (summary.last_28_days.runs === 1 ? " run" : " runs");
+      byId("running-days-since").textContent = summary.days_since_last_run == null ? "—" : String(summary.days_since_last_run);
+      byId("running-last-run").textContent = summary.days_since_last_run == null ? "No runs yet" : summary.days_since_last_run === 0 ? "Last run today" : "Last run " + summary.days_since_last_run + "d ago";
       renderRunningChart(summary.weeks.slice(-12), factor, unit);
       message.hidden = true;
       content.hidden = false;
