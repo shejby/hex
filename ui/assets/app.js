@@ -177,6 +177,7 @@
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Could not save profile.");
+        invalidateOverviewCache();
         currentProfile = payload;
         profileSavedSnapshot = profileValues();
         if (!payload.onboarding_complete) {
@@ -222,7 +223,7 @@
         return;
       }
       showMainApp();
-      await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+      await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
     } catch (error) {
       showOnboardingProfile();
       byId("profile-message").textContent = error.message || "Could not load HEX profile.";
@@ -276,11 +277,29 @@
     return minutes + ":" + String(seconds).padStart(2, "0") + " / " + unit;
   };
 
+  // Keep overview data in this page's memory for its entire lifetime.
+  const overviewCache = new Map();
+  const overviewCachePaths = new Set([
+    "/api/profile", "/api/running/summary", "/api/running/records",
+    "/api/running/efforts", "/api/running/diagnostics", "/api/running/analytics"
+  ]);
+  const invalidateOverviewCache = () => overviewCache.clear();
   const requestJSON = async (url) => {
-    const response = await fetch(url, { cache: "no-store" });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "Request failed with HTTP " + response.status);
-    return payload;
+    const cacheKey = url.split("?")[0];
+    const shouldCache = overviewCachePaths.has(cacheKey);
+    if (shouldCache && overviewCache.has(url)) return overviewCache.get(url);
+    const request = (async () => {
+      const response = await fetch(url, { cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Request failed with HTTP " + response.status);
+      return payload;
+    })();
+    if (shouldCache) {
+      overviewCache.set(url, request);
+      try { return await request; }
+      catch (error) { overviewCache.delete(url); throw error; }
+    }
+    return request;
   };
 
   const uploadFile = (file, onProgress) => new Promise((resolve, reject) => {
@@ -701,6 +720,7 @@
       progress.hidden = false;
       progress.value = 0;
       progressLabel.textContent = "Uploading… 0%";
+      invalidateOverviewCache();
       const payload = await uploadFile(file, (loaded, total) => {
         const percent = Math.min(100, Math.round(loaded / total * 100));
         progress.value = percent;
