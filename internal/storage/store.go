@@ -42,6 +42,9 @@ var annualMilestoneMigration string
 //go:embed migrations/008_running_efforts_cache_version.sql
 var runningEffortsCacheVersionMigration string
 
+//go:embed migrations/009_sleep_recovery.sql
+var sleepRecoveryMigration string
+
 type Store struct {
 	db         *sql.DB
 	archiveDir string
@@ -113,7 +116,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	migrations := []struct {
 		version int
 		script  string
-	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}, {6, runningAnalyticsCacheMigration}, {7, annualMilestoneMigration}, {8, runningEffortsCacheVersionMigration}}
+	}{{1, initialMigration}, {2, profilesMigration}, {3, ingestTokensMigration}, {4, onboardingMigration}, {5, workoutDateIndexMigration}, {6, runningAnalyticsCacheMigration}, {7, annualMilestoneMigration}, {8, runningEffortsCacheVersionMigration}, {9, sleepRecoveryMigration}}
 	for _, migration := range migrations {
 		var applied bool
 		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", migration.version).Scan(&applied); err != nil {
@@ -223,6 +226,7 @@ func (s *Store) ImportForProfile(ctx context.Context, profileID int64, doc healt
 			return ImportResult{}, fmt.Errorf("store workout: %w", err)
 		}
 	}
+	if err := s.saveHealthData(ctx, tx, profileID, doc); err != nil { return ImportResult{}, err }
 	if _, err := tx.ExecContext(ctx, "DELETE FROM running_analytics_cache"); err != nil {
 		return ImportResult{}, fmt.Errorf("invalidate running analytics cache: %w", err)
 	}
