@@ -18,8 +18,6 @@ type recoveryImport struct {
 	sha256    string
 }
 
-// backfillRecoveryData indexes sleep and recovery metrics from archives created
-// before those data types were supported. It is idempotent and keeps archives untouched.
 func (s *Store) backfillRecoveryData(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.profile_id, i.sha256
 		FROM imports i LEFT JOIN recovery_imports ri ON ri.import_id = i.id
