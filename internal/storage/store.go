@@ -104,6 +104,10 @@ func Open(ctx context.Context, databasePath, archiveDir string) (*Store, error) 
 		db.Close()
 		return nil, err
 	}
+	if err := s.backfillRecoveryData(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
