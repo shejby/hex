@@ -55,9 +55,13 @@ func TestRunningSQLAggregatesAndCacheInvalidation(t *testing.T) {
 		t.Fatalf("unexpected SQL weekly aggregate: %+v", weeks)
 	}
 
-	activities,lastRun,latestLong,err:=store.RunningProgress(ctx,"2001-02-01T00:00:00Z","2001-02-05T00:00:00Z",8)
-	if err!=nil{t.Fatal(err)}
-	if len(activities)!=2||lastRun!="2001-02-03T08:00:00Z"||latestLong==nil||latestLong.DistanceKM!=10{t.Fatalf("unexpected progress: activities=%+v last=%q long=%+v",activities,lastRun,latestLong)}
+	activities, lastRun, latestLong, err := store.RunningProgress(ctx, "2001-02-01T00:00:00Z", "2001-02-05T00:00:00Z", 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(activities) != 2 || lastRun != "2001-02-03T08:00:00Z" || latestLong == nil || latestLong.DistanceKM != 10 {
+		t.Fatalf("unexpected progress: activities=%+v last=%q long=%+v", activities, lastRun, latestLong)
+	}
 	if err := store.SetRunningAnalyticsCache(ctx, "Europe/Prague", []byte(`{"cached":true}`)); err != nil {
 		t.Fatal(err)
 	}
