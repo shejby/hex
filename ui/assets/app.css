@@ -12,6 +12,8 @@
   --surface: #fff;
 }
 * { box-sizing: border-box; }
+/* Author display rules must never override the HTML hidden state used by view routing. */
+[hidden] { display: none !important; }
 body { margin: 0; min-width: 320px; background: #f3f5f1; }
 .shell { max-width: 1120px; margin: 0 auto; padding: 0 42px; }
 .topbar { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
