@@ -2,21 +2,27 @@
 
 HEX keeps two concepts separate:
 
-- **Sleep score (0–100):** sleep duration relative to the person's own baseline.
-- **Training readiness (0–100):** a weighted, baseline-relative view of sleep, HRV, resting heart rate, and recent training load.
+- **Sleep score (0–100):** total sleep duration relative to the person's own baseline.
+- **Training readiness (0–100):** a weighted, baseline-relative view of sleep, HRV, resting heart rate, and recent running load.
 
-## Inputs
+## HealthExport integration
 
-The first scoring package accepts sleep duration, a personal sleep baseline, one consistently selected HRV metric and its baseline, resting heart rate and its baseline, and a 7-day-to-28-day training-load ratio. Baselines must be derived from the user's own history; population averages are not substituted.
+The full-export streaming importer now reads:
 
-HRV must remain consistent by metric and source (for example, do not mix SDNN and RMSSD). The adapter that reads HealthExport data must preserve the metric identity and units.
+- `sleep_summaries`: session start/end, total sleep, awake, core, deep, REM, and unspecified-asleep durations. Per-sample sleep heart-rate data and source/device identifiers are not retained.
+- `metrics` → `Heart Rate Variability`: daily values in milliseconds.
+- `metrics` → `Resting Heart Rate`: daily values in beats per minute.
 
-## Recommendations
+Other top-level metric groups and category metrics continue to be skipped by the streaming parser. Original export archives remain unchanged. Sleep sessions and the two selected recovery metrics are written transactionally alongside workout indexing, and repeated imports update matching records rather than duplicating them.
 
-The output vocabulary is **SKIP**, **EASY**, **HARD**, and **LONG**. Missing inputs reduce confidence. HEX will only recommend HARD or LONG when all four signal groups are available. An empty or immature history defaults to EASY, not a fabricated score. The result includes the available/missing signals and explanatory reasons.
+## Baselines and recommendation
 
-The initial thresholds are explicit and conservative heuristics, not a validated physiological model. They should be calibrated against real imported data and user feedback before being treated as prescriptive. SKIP is a training suggestion, not a health diagnosis.
+Baselines use the user's own history; population averages are not substituted. HEX currently requires at least seven prior daily observations within the preceding 28 days to establish a sleep, HRV, or resting-heart-rate baseline. Training load compares the latest seven days of running distance with the preceding 28-day average week.
 
-## Follow-up integration
+The output vocabulary is **SKIP**, **EASY**, **HARD**, and **LONG**. Missing inputs reduce confidence. HEX only recommends HARD or LONG when all four signal groups are available. An empty or immature history defaults to EASY, not a fabricated score. The result includes available/missing signals and explanatory reasons.
 
-The scoring package is independent of the HealthExport adapter. The next integration step must inspect real metrics, category_metrics, and sleep_summaries payload shapes, ingest them transactionally, build rolling personal baselines, and expose the result in the daily overview. Sleep stages and interruptions should be added only when their semantics are confirmed by the source data; they must not be guessed from opaque records.
+HRV is identified by the HealthExport metric label and unit. If exports from different devices or algorithms are mixed under that same label, HEX may not be able to distinguish them from this aggregate schema; this is a limitation of the current first pass and should be revisited before treating HRV comparisons as definitive.
+
+## Safety and calibration
+
+The initial thresholds are transparent, conservative heuristics, not a validated physiological model. They should be calibrated against real imported data and user feedback before being treated as prescriptive. SKIP is a training suggestion, not a health diagnosis. The overview should be read alongside how the runner feels, pain, illness, and other context.
