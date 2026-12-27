@@ -19,7 +19,7 @@
         <span>HEX</span>
       </a>
       <div class="topbar-meta">
-        <span class="version" id="app-version">version unknown</span>
+        <a class="version" id="app-version" href="#/settings/updates" aria-label="Current version. Open application updates">version unknown</a>
         <span class="build-time" id="app-build-time" title="Build date and time"></span>
       </div>
     </header>
@@ -57,7 +57,7 @@
           <label>Long-run target (km) <input id="goal-long-run" type="number" min="0" max="1000" step="0.5" value="12" required><small class="muted">Set to 0 to disable target matching.</small></label>
           <label>Annual distance (km) <input id="goal-annual" type="number" min="0" max="100000" value="1000" required></label>
           <label>Annual milestone interval (km) <input id="goal-milestone" type="number" min="0" max="100000" step="1" value="100" required><small class="muted">Set to 0 to hide milestones.</small></label>
-          <div class="profile-actions"><p id="profile-message" class="profile-save-state privacy-note" role="status" aria-live="polite">Saved · one local profile.</p><button type="submit">Save profile →</button></div>
+          <div class="profile-actions"><p id="profile-message" class="profile-save-state privacy-note" role="status" aria-live="polite" hidden></p><button type="submit">Save profile →</button></div>
         </form>
       </section>
 
@@ -77,7 +77,11 @@
           <div><span>Installed version</span><strong id="update-installed-version">Checking…</strong></div>
           <div><span>Latest release</span><strong id="update-latest-version">Not checked</strong></div>
         </div>
-        <div class="update-actions"><button type="button" id="check-updates">Check for updates</button><button type="button" id="apply-update" hidden>Install update</button><button type="button" id="reload-after-update" class="button-quiet" hidden>Reload HEX</button></div>
+        <div class="update-actions"><button type="button" id="check-updates" class="button-quiet">Check again</button><button type="button" id="apply-update" hidden>Install update</button><button type="button" id="reload-after-update" class="button-quiet" hidden>Reload HEX</button></div>
+        <div id="update-confirmation" class="update-confirmation" role="group" aria-labelledby="update-confirmation-title" hidden>
+          <div><strong id="update-confirmation-title">Install this update?</strong><p id="update-confirmation-copy" class="muted">HEX will restart briefly. The verified installer will attempt to roll back if installation fails.</p></div>
+          <div class="update-confirmation-actions"><button type="button" id="confirm-update">Install now</button><button type="button" id="cancel-update" class="button-quiet">Cancel</button></div>
+        </div>
         <div id="update-release" class="update-release" hidden>
           <div class="update-release-heading"><strong id="update-release-name"></strong><a id="update-release-link" href="#" target="_blank" rel="noopener noreferrer">Release page</a></div>
           <p id="update-release-date" class="privacy-note"></p>
