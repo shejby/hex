@@ -3,6 +3,8 @@ set -euo pipefail
 
 node --check ui/assets/app.js
 
+grep -Fq '[hidden] { display: none !important; }' ui/assets/app.css
+
 grep -Fq 'id="workout-filters"' ui/index.html
 grep -Fq 'id="imports-table-wrap"' ui/index.html
 grep -Fq '"/api/workouts?"' ui/assets/app.js
