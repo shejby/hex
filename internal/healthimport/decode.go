@@ -44,8 +44,8 @@ type Workout struct {
 	DerivedTotals  json.RawMessage `json:"derived_totals,omitempty"`
 	HeartRate      json.RawMessage `json:"heart_rate,omitempty"`
 	Metrics        json.RawMessage `json:"metrics,omitempty"`
-	Events          json.RawMessage `json:"events,omitempty"`
-	Route           json.RawMessage `json:"route,omitempty"`
+	Events         json.RawMessage `json:"events,omitempty"`
+	Route          json.RawMessage `json:"route,omitempty"`
 }
 
 type SleepSummary struct {
