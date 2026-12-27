@@ -824,7 +824,7 @@
       progressLabel.textContent = "Import complete.";
       const message = payload.duplicate
         ? "This exact export was already imported. No duplicate import was created."
-        : "Import accepted. HEX stored the source export and indexed " + payload.workout_count + " workout(s).";
+        : "Import accepted. HEX stored the source export and indexed " + payload.workout_count + " workout(s), plus available sleep and recovery data.";
       showResult(message + " Import ID: " + payload.id + ".");
       window.dispatchEvent(new Event("hex:data-invalidated"));
       state.imports.offset = 0;
