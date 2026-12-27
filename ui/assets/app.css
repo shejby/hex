@@ -327,3 +327,35 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .activity-map { height:300px; min-height:240px; }
   .detail-map-heading { align-items:flex-start; flex-direction:column; gap:4px; }
 }
+
+
+/* Recovery guidance: explicit spacing and a clear mobile-first hierarchy. */
+.recovery-panel { margin-top: 18px; padding: 26px 28px; }
+.recovery-panel > .panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:22px; }
+.recovery-panel > .panel-heading > div { min-width:0; }
+.recovery-panel .eyebrow { margin:0 0 9px; }
+.recovery-panel #recovery-title { margin:0; line-height:1.2; }
+#recovery-updated { max-width:180px; text-align:right; line-height:1.45; overflow-wrap:anywhere; }
+#recovery-content { display:grid; gap:18px; }
+#recovery-content[hidden] { display:none; }
+.recovery-panel .running-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.recovery-panel .running-stat { min-height:150px; padding:22px 24px; }
+.recovery-panel .running-stat:last-child { grid-column:1 / -1; }
+.recovery-panel .card-value { margin:14px 0 18px; font-size:clamp(28px,4vw,36px); line-height:1.1; overflow-wrap:anywhere; }
+#recovery-sleep-baseline, #recovery-stages { line-height:1.55; }
+#recovery-signals { margin:0; line-height:1.65; overflow-wrap:anywhere; }
+.recovery-reasons { display:grid; gap:9px; margin:0; padding-left:22px; line-height:1.5; }
+.route-recommendation { margin-top:4px; padding:20px 22px; border:1px solid var(--line); border-radius:11px; background:#f6f9f6; }
+.route-recommendation .eyebrow { margin:0 0 7px; }
+.route-recommendation h4 { margin:0 0 7px; color:var(--green); font-size:28px; line-height:1.15; }
+.route-recommendation .muted { margin:0; line-height:1.55; }
+@media (max-width:650px) {
+  .recovery-panel { padding:21px 17px; }
+  .recovery-panel > .panel-heading { gap:10px; margin-bottom:18px; }
+  #recovery-updated { max-width:118px; font-size:10px; }
+  .recovery-panel .running-stats { gap:9px; }
+  .recovery-panel .running-stat { min-height:136px; padding:16px 15px; }
+  .recovery-panel .running-stat h3 { margin-bottom:10px; font-size:14px; }
+  .recovery-panel .card-value { margin:12px 0 14px; font-size:27px; }
+  .route-recommendation { padding:17px 16px; }
+}
