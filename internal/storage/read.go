@@ -401,7 +401,7 @@ type RunningActivity struct {
 
 // RunningProgress reads a bounded recent window and uses SQL lookups for the latest run and latest configured long run.
 func (s *Store) RunningProgress(ctx context.Context, from, to string, longRunGoalKM float64) ([]RunningActivity, string, *RunningActivity, error) {
-	const expr = `CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))
+	const expr = `COALESCE(CASE lower(trim(COALESCE(json_extract(payload_json, '$.distance_unit'), '')))
 		WHEN 'm' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0
 		WHEN 'meter' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0
 		WHEN 'meters' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)/1000.0
@@ -415,7 +415,7 @@ func (s *Store) RunningProgress(ctx context.Context, from, to string, longRunGoa
 		WHEN 'kilometers' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
 		WHEN 'kilometre' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
 		WHEN 'kilometres' THEN CAST(json_extract(payload_json, '$.distance') AS REAL)
-		ELSE 0 END`
+		ELSE 0 END, 0)`
 	query := `SELECT start_date, ` + expr + ` FROM workouts
 		WHERE (lower(trim(workout_type))='running' OR lower(trim(workout_type)) LIKE '%workoutactivitytyperunning')
 		AND julianday(start_date)>=julianday(?) AND julianday(start_date)<julianday(?)
