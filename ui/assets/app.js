@@ -66,6 +66,7 @@
       byId("ingest-token-output").hidden = true;
       byId("ingest-token-value").textContent = "";
     }
+    if (view === "stats") window.dispatchEvent(new Event("hex:stats-view"));
     if (options.syncUrl !== false) writeRoute({ view, section: activeSettingsSection }, options.replace === true);
   };
   const applyRoute = () => {
@@ -180,6 +181,7 @@
         invalidateOverviewCache();
         currentProfile = payload;
         profileSavedSnapshot = profileValues();
+        window.dispatchEvent(new Event("hex:data-invalidated"));
         if (!payload.onboarding_complete) {
           showOnboardingConnect();
           await createIngestToken(true);
@@ -734,6 +736,7 @@
         ? "This exact export was already imported. No duplicate import was created."
         : "Import accepted. HEX stored the source export and indexed " + payload.workout_count + " workout(s).";
       showResult(message + " Import ID: " + payload.id + ".");
+      window.dispatchEvent(new Event("hex:data-invalidated"));
       state.imports.offset = 0;
       state.workouts.offset = 0;
       await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics()]);
