@@ -342,6 +342,10 @@
       if (!response.ok) return;
       const info = parseBuildInfo(await response.text());
       if (info && byId("app-version")) byId("app-version").textContent = info.version;
+      if (info && byId("app-build-time") && info.buildTime && info.buildTime !== "unknown") {
+        byId("app-build-time").textContent = "built " + formatDate(info.buildTime, true);
+        byId("app-build-time").title = "Build time: " + info.buildTime + " (shown in your local timezone)";
+      }
       if (info && byId("update-installed-version")) byId("update-installed-version").textContent = info.version;
     } catch (_error) {
       // Build metadata is informational.
