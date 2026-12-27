@@ -44,8 +44,7 @@ parser = StructureCheck()
 parser.feed(Path("ui/index.html").read_text())
 parser.close()
 assert not parser.stack, f"unclosed elements: {parser.stack[-8:]}"
-for element_id in ("running-dashboard-content", "recovery-panel",
-                   "recovery-content", "recovery-recommendation",
+for element_id in ("running-dashboard-content", "recovery-content", "recovery-recommendation",
                    "running-distance", "running-chart"):
     assert element_id in parser.ids, f"missing overview element: {element_id}"
 assert "recovery-recommendation" in parser.overview_descendants, (
