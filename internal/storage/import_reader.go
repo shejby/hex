@@ -101,17 +101,25 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("open preserved source document: %w", err)
 	}
-	doc, workoutCount, decodeErr := healthimport.StreamWithCallbacks(archive, healthimport.StreamCallbacks{Workout: func(workout healthimport.Workout) error {
-		payload, err := json.Marshal(workout)
-		if err != nil {
-			return fmt.Errorf("encode workout: %w", err)
-		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_name, source_workout_id) DO UPDATE SET profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date, end_date=excluded.end_date, payload_json=excluded.payload_json", profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
-		if err != nil {
-			return fmt.Errorf("store workout: %w", err)
-		}
-		return nil
-	}, Sleep: func(v healthimport.SleepSummary) error { return saveSleep(ctx, tx, profileID, v) }, Metric: func(v healthimport.HealthMetric) error { return saveMetric(ctx, tx, profileID, v) }})
+	doc, workoutCount, decodeErr := healthimport.StreamWithCallbacks(archive, healthimport.StreamCallbacks{
+		Workout: func(workout healthimport.Workout) error {
+			payload, err := json.Marshal(workout)
+			if err != nil {
+				return fmt.Errorf("encode workout: %w", err)
+			}
+			_, err = tx.ExecContext(ctx, "INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_name, source_workout_id) DO UPDATE SET profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date, end_date=excluded.end_date, payload_json=excluded.payload_json", profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
+			if err != nil {
+				return fmt.Errorf("store workout: %w", err)
+			}
+			return nil
+		},
+		Sleep: func(value healthimport.SleepSummary) error {
+			return saveSleep(ctx, tx, profileID, value)
+		},
+		Metric: func(value healthimport.HealthMetric) error {
+			return saveMetric(ctx, tx, profileID, value)
+		},
+	})
 	closeErr := archive.Close()
 	if decodeErr != nil {
 		removeArchiveOnFailure()
