@@ -374,3 +374,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
  .running-progress-panel .running-stat { min-height:112px; padding:13px 12px; }
  .running-progress-panel .card-value { font-size:21px; }
 }
+
+.running-legend .average-8-key::before { height:2px; vertical-align:middle; border-radius:0; background:#8296b1; }
+.running-average-8-path { fill:none; stroke:#8296b1; stroke-width:2; stroke-dasharray:5 4; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; }
