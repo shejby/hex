@@ -380,3 +380,27 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
 
 .running-legend .average-8-key::before { height:2px; vertical-align:middle; border-radius:0; background:#8296b1; }
 .running-average-8-path { fill:none; stroke:#8296b1; stroke-width:2; stroke-dasharray:5 4; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; }
+
+
+/* Clear, button-like Settings section navigation. */
+.settings-nav { gap:9px; padding:7px; background:var(--surface); }
+.settings-nav button { flex:1 1 0; min-height:42px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:#f7f9f6; font-weight:650; transition:background .15s ease,border-color .15s ease,box-shadow .15s ease; }
+.settings-nav button:hover { border-color:#aab8ad; background:#eef3ee; }
+.settings-nav button.active { border-color:var(--green); color:#fff; background:var(--green); box-shadow:0 2px 6px rgba(27,49,37,.12); }
+.settings-nav button:focus-visible, .version:focus-visible { outline:3px solid rgba(49,120,83,.28); outline-offset:2px; }
+.version { color:var(--muted); text-decoration:none; cursor:pointer; }
+.version:hover { color:var(--green); text-decoration:underline; }
+.profile-save-state { margin:0; padding:8px 11px; border:1px solid var(--line); border-radius:7px; background:#f7f9f6; }
+.profile-save-state[hidden] { display:none; }
+.profile-save-state.error { border-color:#e4b7b2; background:#fff8f7; }
+.update-confirmation { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-top:15px; padding:16px; border:1px solid var(--line); border-radius:10px; background:#f8faf7; }
+.update-confirmation p { margin:5px 0 0; }
+.update-confirmation-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.update-confirmation-actions button { width:auto; }
+@media (max-width:650px) {
+  .settings-nav { grid-template-columns:1fr; }
+  .settings-nav button:nth-child(3) { grid-column:auto; }
+  .update-confirmation { align-items:stretch; flex-direction:column; }
+  .update-confirmation-actions { flex-direction:column; }
+  .update-confirmation-actions button { width:100%; }
+}
