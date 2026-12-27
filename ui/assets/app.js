@@ -158,7 +158,7 @@
     showMainApp({ view: "overview", section: "profile" });
     byId("onboarding-token-output").hidden = true;
     byId("onboarding-token-value").textContent = "";
-    await Promise.all([loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
+    await Promise.all([loadRunningSummary(), loadRecoveryReadiness(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics(), loadWorkouts(), loadImports(), refreshIngestTokenStatus()]);
   };
   if (profileForm) {
     profileForm.addEventListener("submit", async (event) => {
@@ -283,7 +283,7 @@
   const overviewCache = new Map();
   const overviewCachePaths = new Set([
     "/api/profile", "/api/running/summary", "/api/running/records",
-    "/api/running/efforts", "/api/running/diagnostics", "/api/running/analytics"
+    "/api/running/efforts", "/api/running/diagnostics", "/api/running/analytics", "/api/recovery/readiness"
   ]);
   const invalidateOverviewCache = () => overviewCache.clear();
   const requestJSON = async (url) => {
@@ -829,7 +829,7 @@
       window.dispatchEvent(new Event("hex:data-invalidated"));
       state.imports.offset = 0;
       state.workouts.offset = 0;
-      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics()]);
+      await Promise.all([loadImports(), loadWorkouts(), loadRunningSummary(), loadRecoveryReadiness(), loadRunningRecords(), loadRunningEfforts(), loadRunningDiagnostics()]);
     } catch (error) {
       showResult(error instanceof Error ? error.message : "Import failed.", true);
     } finally {
@@ -914,6 +914,39 @@
     } catch (error) {
       content.hidden = true;
       message.textContent = error instanceof Error ? error.message : "Could not load running summary.";
+      message.classList.add("error");
+    }
+  };
+
+  const loadRecoveryReadiness = async () => {
+    const message = byId("recovery-message");
+    const content = byId("recovery-content");
+    try {
+      const data = await requestJSON("/api/recovery/readiness");
+      byId("recovery-updated").textContent = data.updated_at ? "Data through " + data.updated_at : "No recovery data";
+      byId("recovery-recommendation").textContent = data.recommendation || "EASY";
+      byId("recovery-score").textContent = data.readiness_score == null ? "—" : data.readiness_score + " / 100";
+      byId("recovery-confidence").textContent = "Confidence " + (data.confidence ?? 0) + "%";
+      byId("recovery-sleep").textContent = data.latest_sleep_hours == null ? "—" : formatNumber(data.latest_sleep_hours, 1) + " h";
+      byId("recovery-sleep-baseline").textContent = data.baseline_sleep_hours == null
+        ? "Building your personal baseline" : "Baseline " + formatNumber(data.baseline_sleep_hours, 1) + " h";
+      const signals = [];
+      if (data.latest_hrv != null) signals.push("HRV " + formatNumber(data.latest_hrv, 1) + " ms" + (data.baseline_hrv == null ? "" : " (baseline " + formatNumber(data.baseline_hrv, 1) + ")"));
+      if (data.latest_resting_heart_rate != null) signals.push("Resting HR " + formatNumber(data.latest_resting_heart_rate, 0) + " bpm" + (data.baseline_resting_heart_rate == null ? "" : " (baseline " + formatNumber(data.baseline_resting_heart_rate, 0) + ")"));
+      if (data.training_load_ratio != null) signals.push("7-day load " + formatNumber(data.training_load_ratio, 2) + "× usual");
+      byId("recovery-signals").textContent = signals.length ? signals.join(" · ") : "HRV, resting heart rate and training load appear here as data becomes available.";
+      const reasons = byId("recovery-reasons");
+      reasons.replaceChildren();
+      for (const reason of data.reasons || []) {
+        const item = document.createElement("li");
+        item.textContent = reason;
+        reasons.appendChild(item);
+      }
+      content.hidden = false;
+      message.hidden = true;
+    } catch (error) {
+      content.hidden = true;
+      message.textContent = error instanceof Error ? error.message : "Recovery guidance is temporarily unavailable.";
       message.classList.add("error");
     }
   };
