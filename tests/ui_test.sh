@@ -83,7 +83,14 @@ grep -Fq 'window.location.hash.replace' ui/assets/app.js
 grep -Fq 'window.addEventListener("popstate", applyRoute)' ui/assets/app.js
 grep -Fq 'id="app-init-message"' ui/index.html
 grep -Fq 'showMainApp({ view: "overview", section: "profile" })' ui/assets/app.js
-! grep -A 6 -F 'const initializeApp = async () =>' ui/assets/app.js | grep -Fq 'showOnboardingProfile()'
+python3 - <<'PY'
+from pathlib import Path
+js = Path("ui/assets/app.js").read_text()
+init = js.split("const initializeApp = async () =>", 1)[1].split("const showResult =", 1)[0]
+failure = init.split("} catch (error) {", 1)[1]
+assert 'showMainApp({ view: "overview", section: "profile" })' in failure
+assert "showOnboardingProfile()" not in failure
+PY
 grep -Fq '"#/settings/"' ui/assets/app.js
 grep -Fq 'data-settings-target="connection"' ui/index.html
 grep -Fq 'selection.addRange(range)' ui/assets/app.js
