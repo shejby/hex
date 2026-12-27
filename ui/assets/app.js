@@ -508,6 +508,11 @@
     byId("apply-update").focus();
   });
   byId("reload-after-update").addEventListener("click", () => window.location.reload());
+  byId("app-version").addEventListener("click", (event) => {
+    event.preventDefault();
+    setAppView("settings");
+    setSettingsSection("updates");
+  });
 
   const setMessage = (id, message, isError = false) => {
     const element = byId(id);
