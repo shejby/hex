@@ -185,7 +185,7 @@ func recoveryReadiness(reader Reader, profiles ProfileStore) http.HandlerFunc {
 			LatestHRV: hrvNow, BaselineHRV: hrvBaseline, LatestRestingHR: rhrNow,
 			BaselineRestingHR: rhrBaseline, UpdatedAt: latestDay,
 		}
-		if loadRatio > 0 {
+		if inputLoadAvailable {
 			response.LoadRatio = &loadRatio
 		}
 		writeJSON(w, http.StatusOK, response)
