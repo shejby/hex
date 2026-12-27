@@ -16,3 +16,8 @@ CREATE TABLE recovery_metrics (
  UNIQUE(profile_id,metric_name,timestamp,unit)
 );
 CREATE INDEX recovery_metrics_time_idx ON recovery_metrics(profile_id,metric_name,timestamp);
+
+CREATE TABLE recovery_imports (
+    import_id INTEGER PRIMARY KEY REFERENCES imports(id) ON DELETE CASCADE,
+    processed_at TEXT NOT NULL
+);
