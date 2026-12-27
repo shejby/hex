@@ -28,8 +28,6 @@ type Result struct {
 	Missing        []string `json:"missing_signals"`
 }
 
-// Calculate scores only signals with valid current values and personal baselines.
-// Recommendations above EASY require all four inputs to avoid false confidence.
 func Calculate(in Input) Result {
 	var sleep, hrv, rhr, load *float64
 	var available, missing []string
