@@ -17,7 +17,7 @@ type Profile struct {
 	Timezone             string  `json:"timezone"`
 	WeeklyRunGoal        int     `json:"weekly_run_goal"`
 	WeeklyDistanceGoalKM float64 `json:"weekly_distance_goal_km"`
-	LongRunGoalKM          float64 `json:"long_run_goal_km"`
+	LongRunGoalKM        float64 `json:"long_run_goal_km"`
 	AnnualDistanceGoalKM float64 `json:"annual_distance_goal_km"`
 	AnnualMilestoneKM    float64 `json:"annual_milestone_km"`
 	OnboardingComplete   bool    `json:"onboarding_complete"`
