@@ -101,16 +101,24 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("open preserved source document: %w", err)
 	}
-	doc, workoutCount, decodeErr := healthimport.Stream(archive, func(workout healthimport.Workout) error {
-		payload, err := json.Marshal(workout)
-		if err != nil {
-			return fmt.Errorf("encode workout: %w", err)
-		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_name, source_workout_id) DO UPDATE SET profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date, end_date=excluded.end_date, payload_json=excluded.payload_json", profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
-		if err != nil {
-			return fmt.Errorf("store workout: %w", err)
-		}
-		return nil
+	doc, workoutCount, decodeErr := healthimport.StreamWithCallbacks(archive, healthimport.StreamCallbacks{
+		Workout: func(workout healthimport.Workout) error {
+			payload, err := json.Marshal(workout)
+			if err != nil {
+				return fmt.Errorf("encode workout: %w", err)
+			}
+			_, err = tx.ExecContext(ctx, "INSERT INTO workouts(profile_id, source_name, source_workout_id, workout_type, start_date, end_date, payload_json, first_import_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_name, source_workout_id) DO UPDATE SET profile_id=excluded.profile_id, workout_type=excluded.workout_type, start_date=excluded.start_date, end_date=excluded.end_date, payload_json=excluded.payload_json", profileID, workout.Source.Name, workout.ID, workout.Type, workout.StartDate, workout.EndDate, string(payload), importID)
+			if err != nil {
+				return fmt.Errorf("store workout: %w", err)
+			}
+			return nil
+		},
+		Sleep: func(value healthimport.SleepSummary) error {
+			return saveSleep(ctx, tx, profileID, value)
+		},
+		Metric: func(value healthimport.HealthMetric) error {
+			return saveMetric(ctx, tx, profileID, value)
+		},
 	})
 	closeErr := archive.Close()
 	if decodeErr != nil {
@@ -120,6 +128,10 @@ func (s *Store) ImportReader(ctx context.Context, profileID int64, source io.Rea
 	if closeErr != nil {
 		removeArchiveOnFailure()
 		return ImportResult{}, fmt.Errorf("close source document: %w", closeErr)
+	}
+	if err := markRecoveryImport(ctx, tx, importID); err != nil {
+		removeArchiveOnFailure()
+		return ImportResult{}, fmt.Errorf("mark recovery import: %w", err)
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE imports SET export_date=?, range_start=?, range_end=?, workout_count=? WHERE id=?", doc.ExportDate, doc.DateRange.Start, doc.DateRange.End, workoutCount, importID)
 	if err != nil {

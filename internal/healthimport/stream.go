@@ -4,18 +4,26 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
+	"time"
 )
 
-// Stream validates a full HealthExport document while retaining only one workout
-// at a time. Large top-level metric collections are skipped because the exact
-// original export is preserved separately by the storage layer.
+type StreamCallbacks struct {
+	Workout func(Workout) error
+	Sleep   func(SleepSummary) error
+	Metric  func(HealthMetric) error
+}
+
 func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
+	return StreamWithCallbacks(r, StreamCallbacks{Workout: onWorkout})
+}
+
+func StreamWithCallbacks(r io.Reader, callbacks StreamCallbacks) (Document, int, error) {
 	decoder := json.NewDecoder(r)
-	var doc Document
+	doc := Document{}
 	workoutCount := 0
 	metricsSeen := false
 	syncType := ""
-
 	token, err := decoder.Token()
 	if err != nil {
 		return Document{}, 0, fmt.Errorf("%w: %v", ErrInvalidJSON, err)
@@ -23,7 +31,6 @@ func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
 	if token != json.Delim('{') {
 		return Document{}, 0, ErrUnsupportedFormat
 	}
-
 	for decoder.More() {
 		keyToken, err := decoder.Token()
 		if err != nil {
@@ -33,7 +40,6 @@ func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
 		if !ok {
 			return Document{}, 0, ErrInvalidJSON
 		}
-
 		switch key {
 		case "export_date":
 			if err := decoder.Decode(&doc.ExportDate); err != nil {
@@ -48,18 +54,84 @@ func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
 				return Document{}, 0, fmt.Errorf("%w: sync_type", ErrInvalidJSON)
 			}
 		case "metrics":
-			metricsToken, err := decoder.Token()
-			if err != nil || metricsToken != json.Delim('[') {
+			arrayToken, err := decoder.Token()
+			if err != nil || arrayToken != json.Delim('[') {
 				return Document{}, 0, ErrUnsupportedFormat
 			}
 			metricsSeen = true
 			for decoder.More() {
-				if err := skipValue(decoder); err != nil {
+				var metric struct {
+					DisplayName string `json:"display_name"`
+					Unit        string `json:"unit"`
+					DataPoints  []struct {
+						Timestamp string  `json:"timestamp"`
+						StartDate string  `json:"start_date"`
+						Value     float64 `json:"value"`
+						Unit      string  `json:"unit"`
+					} `json:"data_points"`
+				}
+				if err := decoder.Decode(&metric); err != nil {
 					return Document{}, 0, fmt.Errorf("%w: metrics", ErrInvalidJSON)
+				}
+				name := strings.ToLower(strings.TrimSpace(metric.DisplayName))
+				if name != "heart rate variability" && name != "resting heart rate" {
+					continue
+				}
+				for _, point := range metric.DataPoints {
+					timestamp := point.Timestamp
+					if timestamp == "" {
+						timestamp = point.StartDate
+					}
+					if _, err := time.Parse(time.RFC3339Nano, timestamp); err != nil {
+						continue
+					}
+					unit := point.Unit
+					if unit == "" {
+						unit = metric.Unit
+					}
+					item := HealthMetric{Name: metric.DisplayName, Timestamp: timestamp, Value: point.Value, Unit: unit}
+					doc.HealthMetrics = append(doc.HealthMetrics, item)
+					if callbacks.Metric != nil {
+						if err := callbacks.Metric(item); err != nil {
+							return Document{}, 0, fmt.Errorf("store health metric: %w", err)
+						}
+					}
 				}
 			}
 			if _, err := decoder.Token(); err != nil {
 				return Document{}, 0, fmt.Errorf("%w: metrics", ErrInvalidJSON)
+			}
+		case "sleep_summaries":
+			arrayToken, err := decoder.Token()
+			if err != nil {
+				return Document{}, 0, fmt.Errorf("%w: sleep_summaries", ErrInvalidJSON)
+			}
+			if arrayToken == nil {
+				break
+			}
+			if arrayToken != json.Delim('[') {
+				return Document{}, 0, ErrUnsupportedFormat
+			}
+			for decoder.More() {
+				var item SleepSummary
+				if err := decoder.Decode(&item); err != nil {
+					return Document{}, 0, fmt.Errorf("%w: sleep_summaries", ErrInvalidJSON)
+				}
+				if _, err := time.Parse(time.RFC3339Nano, item.SessionStart); err != nil {
+					continue
+				}
+				if _, err := time.Parse(time.RFC3339Nano, item.SessionEnd); err != nil {
+					continue
+				}
+				doc.SleepSummaries = append(doc.SleepSummaries, item)
+				if callbacks.Sleep != nil {
+					if err := callbacks.Sleep(item); err != nil {
+						return Document{}, 0, fmt.Errorf("store sleep summary: %w", err)
+					}
+				}
+			}
+			if _, err := decoder.Token(); err != nil {
+				return Document{}, 0, fmt.Errorf("%w: end of sleep_summaries", ErrInvalidJSON)
 			}
 		case "workouts":
 			arrayToken, err := decoder.Token()
@@ -80,8 +152,8 @@ func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
 				if err := validateWorkout(workoutCount, workout); err != nil {
 					return Document{}, 0, err
 				}
-				if onWorkout != nil {
-					if err := onWorkout(workout); err != nil {
+				if callbacks.Workout != nil {
+					if err := callbacks.Workout(workout); err != nil {
 						return Document{}, 0, fmt.Errorf("store workout %d: %w", workoutCount, err)
 					}
 				}
@@ -105,23 +177,11 @@ func Stream(r io.Reader, onWorkout func(Workout) error) (Document, int, error) {
 		}
 		return Document{}, 0, fmt.Errorf("%w: unexpected trailing token %v", ErrInvalidJSON, token)
 	}
-
 	if syncType != "" || !metricsSeen {
 		return Document{}, 0, ErrUnsupportedFormat
 	}
-	if _, err := parseTimestamp("export_date", doc.ExportDate); err != nil {
-		return Document{}, 0, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
-	}
-	start, err := parseTimestamp("date_range.start", doc.DateRange.Start)
-	if err != nil {
-		return Document{}, 0, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
-	}
-	end, err := parseTimestamp("date_range.end", doc.DateRange.End)
-	if err != nil {
-		return Document{}, 0, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
-	}
-	if end.Before(start) {
-		return Document{}, 0, fmt.Errorf("%w: date_range.end must not be before date_range.start", ErrInvalidDocument)
+	if err := validateDocument(doc); err != nil {
+		return Document{}, 0, err
 	}
 	return doc, workoutCount, nil
 }
