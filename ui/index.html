@@ -260,10 +260,7 @@
             <label>To <input id="filter-to" type="date"></label>
             <div class="filter-actions">
               <button type="submit">Apply filters</button>
-              <button class="button-quiet" id="clear-filters" type="button">Clear</button>
-              <button class="button-quiet" id="export-workouts-csv" type="button">Export CSV ↓</button>
             </div>
-            <p class="muted filter-export-note">Exports every matching workout, not only the current page. GPS routes and per-sample health data are excluded.</p>
           </form>
           <div id="workout-message" class="inline-message" role="status" aria-live="polite">Loading workouts…</div>
           <div id="workout-feed" class="activity-feed" hidden aria-live="polite"></div>
@@ -273,6 +270,10 @@
               <button class="button-quiet" id="workout-prev" type="button">← Previous</button>
               <button class="button-quiet" id="workout-next" type="button">Next →</button>
             </div>
+          </div>
+          <div class="activity-export">
+            <button class="button-quiet" id="export-workouts-csv" type="button">Export CSV ↓</button>
+            <p class="muted filter-export-note">Exports every matching workout, not only the current page. GPS routes and per-sample health data are excluded.</p>
           </div>
         </div>
       </section>

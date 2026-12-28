@@ -288,17 +288,23 @@
   };
 
 
+  const distanceDisplay = (distance, unit) => {
+    const value = Number(distance);
+    if (!Number.isFinite(value)) return "—";
+    if (["m", "meter", "meters"].includes(unit)) return value >= 1000 ? formatNumber(value / 1000, 2) + " km" : formatNumber(value, 0) + " m";
+    if (unit === "km") return formatNumber(value, 2) + " km";
+    if (unit === "mi") return formatNumber(value, 2) + " mi";
+    return formatNumber(value, 2) + (unit ? " " + unit : "");
+  };
+
   const paceLabel = (distance, duration, unit, activityType) => {
     if (!String(activityType || "").toLowerCase().includes("run")) return "—";
-    const distanceValue = Number(distance);
-    const durationValue = Number(duration);
-    if (!Number.isFinite(distanceValue) || distanceValue <= 0 ||
-        !Number.isFinite(durationValue) || durationValue <= 0 ||
-        (unit !== "km" && unit !== "mi")) return "—";
-    const secondsPerUnit = Math.round(durationValue / distanceValue);
-    const minutes = Math.floor(secondsPerUnit / 60);
-    const seconds = secondsPerUnit % 60;
-    return minutes + ":" + String(seconds).padStart(2, "0") + " / " + unit;
+    const d = Number(distance), t = Number(duration);
+    if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(t) || t <= 0) return "—";
+    const factor = ["m", "meter", "meters"].includes(unit) ? 1000 : 1;
+    if (!["m", "meter", "meters", "km", "mi"].includes(unit)) return "—";
+    const perUnit = Math.round(t / (d / factor));
+    return Math.floor(perUnit / 60) + ":" + String(perUnit % 60).padStart(2, "0") + (unit === "mi" ? " /mi" : " /km");
   };
 
   // Keep overview data in this page's memory for its entire lifetime.
@@ -716,7 +722,7 @@
       detailJSON("Derived totals", workout.derived_totals);
       detailJSON("Workout events", workout.events);
       const route = workout.route;
-      if (Array.isArray(route) && route.length > 0) renderWorkoutMap(route);
+      if (route && (Array.isArray(route) || typeof route === "object")) renderWorkoutMap(route);
       detailJSON("Source metadata", workout.source);
       message.hidden = true;
       content.hidden = false;
@@ -790,11 +796,13 @@
     identity.append(type, date);
     header.appendChild(identity);
     const title = document.createElement("h3");
-    title.textContent = workout.display_name || workout.type || "Workout";
+    const displayName = String(workout.display_name || "").trim();
+    if (displayName && displayName.toLowerCase() !== String(workout.type || "").trim().toLowerCase()) title.textContent = displayName;
+    else title.hidden = true;
     const stats = document.createElement("div");
     stats.className = "activity-card-stats";
     const values = [
-      ["Distance", workout.distance == null ? "—" : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "")],
+      ["Distance", distanceDisplay(workout.distance, workout.distance_unit)],
       ["Pace", paceLabel(workout.distance, workout.duration, workout.distance_unit, workout.type || workout.display_name)],
       ["Time", durationLabel(workout.duration)]
     ];
@@ -822,7 +830,7 @@
     card.appendChild(main);
     const preview = document.createElement("div");
     preview.className = "activity-route-preview";
-    const route = Array.isArray(workout.route) ? workout.route : null;
+    const route = workout.route || null;
     const routeGraphic = route ? activityRoutePreview(route) : null;
     if (routeGraphic) {
       preview.appendChild(routeGraphic);
@@ -834,6 +842,7 @@
       preview.appendChild(label);
     }
     card.appendChild(preview);
+    card.dataset.workoutId = workout.id;
     return card;
   };
 
@@ -854,7 +863,19 @@
     }
     try {
       const payload = await requestJSON("/api/workouts?" + params.toString());
-      for (const workout of payload.items || []) feed.appendChild(createActivityCard(workout));
+      const items = payload.items || [];
+      for (const workout of items) feed.appendChild(createActivityCard(workout));
+      await Promise.all(items.map(async (workout) => {
+        try {
+          const detail = await requestJSON("/api/workouts/" + encodeURIComponent(workout.id));
+          const route = detail.workout && detail.workout.route;
+          const card = Array.from(feed.children).find((item) => item.dataset.workoutId === String(workout.id));
+          const preview = card && card.querySelector(".activity-route-preview");
+          if (!preview || !route) return;
+          const graphic = activityRoutePreview(route);
+          if (graphic) { preview.replaceChildren(graphic); preview.classList.add("has-route"); }
+        } catch (_) {}
+      }));
       const page = payload.page || { limit: pageSize, offset: state.workouts.offset, total: 0 };
       pageControls("workouts", page);
       feed.hidden = !payload.items || payload.items.length === 0;
@@ -973,14 +994,6 @@
       return;
     }
     state.filters = { from, to };
-    state.workouts.offset = 0;
-    loadWorkouts();
-  });
-
-  byId("clear-filters").addEventListener("click", () => {
-    byId("filter-from").value = "";
-    byId("filter-to").value = "";
-    state.filters = { from: "", to: "" };
     state.workouts.offset = 0;
     loadWorkouts();
   });
