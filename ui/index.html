@@ -255,6 +255,26 @@
           <span class="count-label" id="workout-count">Loading…</span>
         </div>
         <div class="panel data-panel">
+          <div class="activity-view-switch" role="group" aria-label="Activity log view">
+            <button type="button" id="activity-view-toggle" class="active">Activities</button>
+            <button type="button" id="heatmap-view-toggle">Heatmap</button>
+          </div>
+          <section id="running-heatmap-panel" class="running-heatmap-panel" hidden aria-label="Running heatmap">
+            <div class="heatmap-toolbar">
+              <label>Period <select id="heatmap-range"><option value="all">All time</option><option value="12m">Last 12 months</option><option value="year">This year</option><option value="custom">Custom range</option></select></label>
+              <div id="heatmap-custom-range" class="heatmap-custom-range" hidden>
+                <label>From <input id="heatmap-from" type="date"></label><label>To <input id="heatmap-to" type="date"></label>
+              </div>
+            </div>
+            <div id="heatmap-stats" class="heatmap-stats" hidden>
+              <div><strong id="heatmap-runs">—</strong><span>GPS runs</span></div>
+              <div><strong id="heatmap-distance">—</strong><span>Distance</span></div>
+              <div><strong id="heatmap-points">—</strong><span>GPS points</span></div>
+            </div>
+            <div id="heatmap-message" class="inline-message" role="status" aria-live="polite">Choose Heatmap to load GPS routes.</div>
+            <div id="running-heatmap-map" class="activity-map running-heatmap-map" aria-label="Running route density map"></div>
+            <p class="map-attribution">Map tiles © OpenStreetMap contributors. Viewing this map sends tile requests to the public tile provider.</p>
+          </section>
           <div id="workout-message" class="inline-message" role="status" aria-live="polite">Loading workouts…</div>
           <div id="workout-feed" class="activity-feed" hidden aria-live="polite"></div>
           <div class="pagination" id="workout-pagination" hidden>

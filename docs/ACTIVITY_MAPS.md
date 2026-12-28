@@ -8,7 +8,8 @@ The Activity log presents individual GPS tracks in workout details. The route is
 - The route is drawn as a line, with distinct start and finish markers.
 - The map fits the available route bounds and disables scroll-wheel zoom by default.
 - Activities without GPS data continue to work normally.
-- Heatmaps and route aggregation are intentionally out of scope for this first iteration.
+- The Activity Log includes an optional running heatmap view. It fetches running GPS routes from the existing workout-detail API, aggregates nearby samples in the browser, and renders weighted density markers over Leaflet. Date presets include all time, the last 12 months, this year, and a custom range.
+- GPS samples remain in the private SQLite workout payloads and are not sent to an external heatmap provider. The browser loads route details in small batches and samples long tracks to bound rendering work.
 
 ## Privacy
 
