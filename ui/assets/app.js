@@ -883,6 +883,94 @@
     }
   };
 
+
+  // Running heatmap view for GPS-enabled running activities.
+  let heatmapInstance = null;
+  let heatmapMode = false;
+  const loadRunningHeatmap = async () => {
+    const message = byId("heatmap-message"), mapElement = byId("running-heatmap-map"), stats = byId("heatmap-stats");
+    message.hidden = false; message.classList.remove("error"); message.textContent = "Loading running routes…";
+    stats.hidden = true;
+    if (heatmapInstance) { heatmapInstance.remove(); heatmapInstance = null; }
+    mapElement.replaceChildren();
+    try {
+      const range = byId("heatmap-range").value, now = new Date();
+      let from = "", to = "";
+      if (range === "year") from = new Date(now.getFullYear(),0,1).toISOString();
+      if (range === "12m") { const d = new Date(now); d.setFullYear(d.getFullYear()-1); from = d.toISOString(); }
+      if (range === "custom" && byId("heatmap-from").value) from = new Date(byId("heatmap-from").value+"T00:00:00").toISOString();
+      if (range === "custom" && byId("heatmap-to").value) to = new Date(byId("heatmap-to").value+"T23:59:59.999").toISOString();
+      const summaries = [];
+      for (let offset=0;;offset+=100) {
+        const params = new URLSearchParams({limit:"100",offset:String(offset)});
+        if (from) params.set("from",from); if (to) params.set("to",to);
+        const page = await requestJSON("/api/workouts?"+params.toString());
+        summaries.push(...(page.items||[]));
+        if (!page.page || offset+page.page.limit>=page.page.total || !(page.items||[]).length) break;
+      }
+      const running = summaries.filter(item=>/run/i.test(String(item.type||"")));
+      const tracks=[]; let distanceKM=0,totalPoints=0;
+      for(let i=0;i<running.length;i+=5) {
+        const batch=await Promise.all(running.slice(i,i+5).map(async item=>{
+          try{return await requestJSON("/api/workouts/"+encodeURIComponent(item.id));}catch(_){return null;}
+        }));
+        for(const detail of batch) {
+          const route=detail&&detail.workout&&detail.workout.route, points=route?routeCoordinates(route):[];
+          if(points.length<2) continue;
+          tracks.push(points); totalPoints+=points.length;
+          distanceKM+=distanceKMForHeatmap(detail.distance,detail.distance_unit);
+        }
+      }
+      if(!tracks.length){message.textContent="No GPS running routes found for this period.";return;}
+      const L=await ensureLeaflet(); if(!mapElement.isConnected)return;
+      const map=L.map(mapElement,{scrollWheelZoom:false,preferCanvas:true}); heatmapInstance=map;
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+      const cells=new Map();
+      for(const track of tracks) {
+        const stride=Math.max(1,Math.ceil(track.length/1800));
+        for(let p=0;p<track.length;p+=stride) {
+          const point=track[p], key=Math.round(point.lat*1200)+":"+Math.round(point.lon*1200);
+          const cell=cells.get(key)||{lat:point.lat,lon:point.lon,weight:0}; cell.weight++; cells.set(key,cell);
+        }
+      }
+      let maxWeight=1; for(const cell of cells.values()) maxWeight=Math.max(maxWeight,cell.weight);
+      const bounds=[];
+      for(const cell of cells.values()) {
+        const intensity=cell.weight/maxWeight;
+        L.circleMarker([cell.lat,cell.lon],{radius:3+intensity*9,stroke:false,fillColor:intensity>.65?"#d94c35":intensity>.3?"#e99b38":"#26865b",fillOpacity:.25+intensity*.65}).addTo(map);
+        bounds.push([cell.lat,cell.lon]);
+      }
+      map.fitBounds(bounds,{padding:[24,24]}); requestAnimationFrame(()=>map.invalidateSize());
+      byId("heatmap-runs").textContent=String(tracks.length);
+      byId("heatmap-distance").textContent=formatNumber(distanceKM,1)+" km";
+      byId("heatmap-points").textContent=totalPoints.toLocaleString();
+      stats.hidden=false; message.hidden=true;
+    } catch(error) {
+      message.textContent=error instanceof Error?error.message:"Could not load running heatmap."; message.classList.add("error");
+    }
+  };
+  const distanceKMForHeatmap=(distance,unit)=>{
+    const value=Number(distance||0);
+    if(unit==="m"||unit==="meters")return value/1000;
+    if(unit==="mi"||unit==="miles")return value*1.609344;
+    return unit==="km"?value:0;
+  };
+  const showHeatmap=(enabled)=>{
+    heatmapMode=enabled; byId("workout-feed").hidden=enabled; byId("workout-pagination").hidden=true;
+    byId("running-heatmap-panel").hidden=!enabled;
+    byId("heatmap-view-toggle").classList.toggle("active",enabled);
+    byId("activity-view-toggle").classList.toggle("active",!enabled);
+    if(enabled)loadRunningHeatmap(); else if(heatmapInstance){heatmapInstance.remove();heatmapInstance=null;}
+  };
+  byId("heatmap-view-toggle").addEventListener("click",()=>showHeatmap(true));
+  byId("activity-view-toggle").addEventListener("click",()=>{showHeatmap(false);loadWorkouts();});
+  byId("heatmap-range").addEventListener("change",()=>{
+    byId("heatmap-custom-range").hidden=byId("heatmap-range").value!=="custom";
+    if(heatmapMode)loadRunningHeatmap();
+  });
+  byId("heatmap-from").addEventListener("change",()=>{if(heatmapMode)loadRunningHeatmap();});
+  byId("heatmap-to").addEventListener("change",()=>{if(heatmapMode)loadRunningHeatmap();});
+
   const loadImports = async () => {
     const wrap = byId("imports-table-wrap");
     const rows = byId("import-rows");

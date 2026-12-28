@@ -434,3 +434,20 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
  .activity-route-preview { min-height:145px; }
  .activity-route-preview svg { min-height:145px; }
 }
+
+
+/* Activity log heatmap */
+.activity-view-switch { display:flex; gap:8px; margin:18px 0; }
+.activity-view-switch button { border:1px solid var(--line); background:#f7f9f6; color:var(--muted); border-radius:8px; padding:9px 15px; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
+.activity-view-switch button.active { background:var(--green); border-color:var(--green); color:#fff; }
+.running-heatmap-panel { margin:8px 0 22px; }
+.heatmap-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:14px; margin:14px 0; }
+.heatmap-toolbar label { display:grid; gap:6px; color:var(--muted); font-size:12px; }
+.heatmap-toolbar input,.heatmap-toolbar select { min-height:38px; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:#fff; color:var(--ink); font:inherit; }
+.heatmap-custom-range { display:flex; flex-wrap:wrap; gap:10px; }
+.heatmap-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:14px 0; }
+.heatmap-stats > div { display:grid; gap:4px; padding:12px; border:1px solid var(--line); border-radius:9px; background:#f8faf7; }
+.heatmap-stats strong { font-size:19px; font-variant-numeric:tabular-nums; }
+.heatmap-stats span { color:var(--muted); font-size:11px; }
+.running-heatmap-map { width:100%; min-height:420px; border-radius:10px; overflow:hidden; background:#e9eee9; }
+@media (max-width:600px) { .running-heatmap-map { min-height:340px; } .heatmap-stats { gap:6px; } .heatmap-stats > div { padding:9px; } .heatmap-stats strong { font-size:16px; } }
