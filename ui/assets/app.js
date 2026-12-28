@@ -288,17 +288,23 @@
   };
 
 
+  const distanceDisplay = (distance, unit) => {
+    const value = Number(distance);
+    if (!Number.isFinite(value)) return "—";
+    if (["m", "meter", "meters"].includes(unit)) return value >= 1000 ? formatNumber(value / 1000, 2) + " km" : formatNumber(value, 0) + " m";
+    if (unit === "km") return formatNumber(value, 2) + " km";
+    if (unit === "mi") return formatNumber(value, 2) + " mi";
+    return formatNumber(value, 2) + (unit ? " " + unit : "");
+  };
+
   const paceLabel = (distance, duration, unit, activityType) => {
     if (!String(activityType || "").toLowerCase().includes("run")) return "—";
-    const distanceValue = Number(distance);
-    const durationValue = Number(duration);
-    if (!Number.isFinite(distanceValue) || distanceValue <= 0 ||
-        !Number.isFinite(durationValue) || durationValue <= 0 ||
-        (unit !== "km" && unit !== "mi")) return "—";
-    const secondsPerUnit = Math.round(durationValue / distanceValue);
-    const minutes = Math.floor(secondsPerUnit / 60);
-    const seconds = secondsPerUnit % 60;
-    return minutes + ":" + String(seconds).padStart(2, "0") + " / " + unit;
+    const d = Number(distance), t = Number(duration);
+    if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(t) || t <= 0) return "—";
+    const factor = ["m", "meter", "meters"].includes(unit) ? 1000 : 1;
+    if (!["m", "meter", "meters", "km", "mi"].includes(unit)) return "—";
+    const perUnit = Math.round(t / (d / factor));
+    return Math.floor(perUnit / 60) + ":" + String(perUnit % 60).padStart(2, "0") + (unit === "mi" ? " /mi" : " /km");
   };
 
   // Keep overview data in this page's memory for its entire lifetime.
@@ -794,7 +800,7 @@
     const stats = document.createElement("div");
     stats.className = "activity-card-stats";
     const values = [
-      ["Distance", workout.distance == null ? "—" : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "")],
+      ["Distance", distanceDisplay(workout.distance, workout.distance_unit)],
       ["Pace", paceLabel(workout.distance, workout.duration, workout.distance_unit, workout.type || workout.display_name)],
       ["Time", durationLabel(workout.duration)]
     ];
