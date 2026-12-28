@@ -722,7 +722,7 @@
       detailJSON("Derived totals", workout.derived_totals);
       detailJSON("Workout events", workout.events);
       const route = workout.route;
-      if (Array.isArray(route) && route.length > 0) renderWorkoutMap(route);
+      if (route && (Array.isArray(route) || typeof route === "object")) renderWorkoutMap(route);
       detailJSON("Source metadata", workout.source);
       message.hidden = true;
       content.hidden = false;
@@ -796,7 +796,9 @@
     identity.append(type, date);
     header.appendChild(identity);
     const title = document.createElement("h3");
-    title.textContent = workout.display_name || workout.type || "Workout";
+    const displayName = String(workout.display_name || "").trim();
+    if (displayName && displayName.toLowerCase() !== String(workout.type || "").trim().toLowerCase()) title.textContent = displayName;
+    else title.hidden = true;
     const stats = document.createElement("div");
     stats.className = "activity-card-stats";
     const values = [
@@ -828,7 +830,7 @@
     card.appendChild(main);
     const preview = document.createElement("div");
     preview.className = "activity-route-preview";
-    const route = Array.isArray(workout.route) ? workout.route : null;
+    const route = workout.route || null;
     const routeGraphic = route ? activityRoutePreview(route) : null;
     if (routeGraphic) {
       preview.appendChild(routeGraphic);
@@ -840,6 +842,7 @@
       preview.appendChild(label);
     }
     card.appendChild(preview);
+    card.dataset.workoutId = workout.id;
     return card;
   };
 
@@ -860,7 +863,19 @@
     }
     try {
       const payload = await requestJSON("/api/workouts?" + params.toString());
-      for (const workout of payload.items || []) feed.appendChild(createActivityCard(workout));
+      const items = payload.items || [];
+      for (const workout of items) feed.appendChild(createActivityCard(workout));
+      await Promise.all(items.map(async (workout) => {
+        try {
+          const detail = await requestJSON("/api/workouts/" + encodeURIComponent(workout.id));
+          const route = detail.workout && detail.workout.route;
+          const card = Array.from(feed.children).find((item) => item.dataset.workoutId === String(workout.id));
+          const preview = card && card.querySelector(".activity-route-preview");
+          if (!preview || !route) return;
+          const graphic = activityRoutePreview(route);
+          if (graphic) { preview.replaceChildren(graphic); preview.classList.add("has-route"); }
+        } catch (_) {}
+      }));
       const page = payload.page || { limit: pageSize, offset: state.workouts.offset, total: 0 };
       pageControls("workouts", page);
       feed.hidden = !payload.items || payload.items.length === 0;
@@ -979,14 +994,6 @@
       return;
     }
     state.filters = { from, to };
-    state.workouts.offset = 0;
-    loadWorkouts();
-  });
-
-  byId("clear-filters").addEventListener("click", () => {
-    byId("filter-from").value = "";
-    byId("filter-to").value = "";
-    state.filters = { from: "", to: "" };
     state.workouts.offset = 0;
     loadWorkouts();
   });
