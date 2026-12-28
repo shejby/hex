@@ -737,12 +737,112 @@
     byId(kind === "workouts" ? "workout-count" : "import-count").textContent = page.total + (page.total === 1 ? " record" : " records");
   };
 
+  const activityRoutePreview = (route) => {
+    const points = routeCoordinates(route);
+    if (points.length < 2) return null;
+    const minLat = Math.min(...points.map((point) => point.lat));
+    const maxLat = Math.max(...points.map((point) => point.lat));
+    const minLon = Math.min(...points.map((point) => point.lon));
+    const maxLon = Math.max(...points.map((point) => point.lon));
+    const latSpan = Math.max(maxLat - minLat, 0.00001);
+    const lonSpan = Math.max(maxLon - minLon, 0.00001);
+    const scale = Math.min(250 / lonSpan, 116 / latSpan);
+    const width = 280, height = 140;
+    const xOffset = (width - lonSpan * scale) / 2;
+    const yOffset = (height - latSpan * scale) / 2;
+    const path = points.map((point, index) => {
+      const x = xOffset + (point.lon - minLon) * scale;
+      const y = height - yOffset - (point.lat - minLat) * scale;
+      return (index ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    }).join(" ");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "GPS route preview");
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", path);
+    line.setAttribute("class", "activity-route-line");
+    const startDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    startDot.setAttribute("cx", String(xOffset + (points[0].lon - minLon) * scale));
+    startDot.setAttribute("cy", String(height - yOffset - (points[0].lat - minLat) * scale));
+    startDot.setAttribute("r", "4");
+    startDot.setAttribute("class", "activity-route-start");
+    svg.append(line, startDot);
+    return svg;
+  };
+
+  const createActivityCard = (workout) => {
+    const card = document.createElement("article");
+    card.className = "activity-card";
+    const main = document.createElement("div");
+    main.className = "activity-card-main";
+    const header = document.createElement("div");
+    header.className = "activity-card-header";
+    const identity = document.createElement("div");
+    identity.className = "activity-identity";
+    const type = document.createElement("span");
+    type.className = "activity-type";
+    type.textContent = workout.type || "Activity";
+    const date = document.createElement("time");
+    date.className = "activity-date";
+    date.dateTime = workout.start_date || "";
+    date.textContent = formatDate(workout.start_date, true);
+    identity.append(type, date);
+    header.appendChild(identity);
+    const title = document.createElement("h3");
+    title.textContent = workout.display_name || workout.type || "Workout";
+    const stats = document.createElement("div");
+    stats.className = "activity-card-stats";
+    const values = [
+      ["Distance", workout.distance == null ? "—" : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "")],
+      ["Pace", paceLabel(workout.distance, workout.duration, workout.distance_unit, workout.type || workout.display_name)],
+      ["Time", durationLabel(workout.duration)]
+    ];
+    for (const [label, value] of values) {
+      const stat = document.createElement("div");
+      stat.className = "activity-card-stat";
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      stat.append(strong, caption);
+      stats.appendChild(stat);
+    }
+    const footer = document.createElement("div");
+    footer.className = "activity-card-footer";
+    const source = document.createElement("span");
+    source.textContent = workout.source_name || "Health data";
+    const detailButton = document.createElement("button");
+    detailButton.type = "button";
+    detailButton.className = "activity-open";
+    detailButton.textContent = "View activity →";
+    detailButton.addEventListener("click", () => loadWorkoutDetail(workout.id));
+    footer.append(source, detailButton);
+    main.append(header, title, stats, footer);
+    card.appendChild(main);
+    const preview = document.createElement("div");
+    preview.className = "activity-route-preview";
+    const route = Array.isArray(workout.route) ? workout.route : null;
+    const routeGraphic = route ? activityRoutePreview(route) : null;
+    if (routeGraphic) {
+      preview.appendChild(routeGraphic);
+      preview.classList.add("has-route");
+    } else {
+      const label = document.createElement("span");
+      label.className = "activity-route-empty";
+      label.textContent = "Open activity to view details and GPS route";
+      preview.appendChild(label);
+    }
+    card.appendChild(preview);
+    return card;
+  };
+
   const loadWorkouts = async () => {
-    const wrap = byId("workout-table-wrap");
-    const rows = byId("workout-rows");
-    wrap.hidden = true;
+    const feed = byId("workout-feed");
+    feed.hidden = true;
+    feed.replaceChildren();
     byId("workout-pagination").hidden = true;
-    setMessage("workout-message", "Loading workouts…");
+    setMessage("workout-message", "Loading activities…");
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(state.workouts.offset) });
     if (state.filters.from) {
       const from = new Date(state.filters.from + "T00:00:00");
@@ -754,48 +854,19 @@
     }
     try {
       const payload = await requestJSON("/api/workouts?" + params.toString());
-      rows.replaceChildren();
-      for (const workout of payload.items || []) {
-        const row = document.createElement("tr");
-        const activity = document.createElement("td");
-        const name = document.createElement("strong");
-        name.textContent = workout.display_name || workout.type || "Workout";
-        activity.appendChild(name);
-        if (workout.display_name && workout.type) {
-          const type = document.createElement("small");
-          type.textContent = workout.type;
-          activity.appendChild(type);
-        }
-        row.appendChild(activity);
-        appendCell(row, formatDate(workout.start_date, true));
-        const distance = workout.distance == null ? "—"
-          : formatNumber(workout.distance, 2) + (workout.distance_unit ? " " + workout.distance_unit : "");
-        appendCell(row, distance, "numeric");
-        appendCell(row, durationLabel(workout.duration), "numeric");
-        appendCell(row, paceLabel(workout.distance, workout.duration, workout.distance_unit, workout.type || workout.display_name), "numeric");
-        appendCell(row, workout.source_name || "—");
-        const actionCell = document.createElement("td");
-        const detailButton = document.createElement("button");
-        detailButton.type = "button";
-        detailButton.className = "button-quiet detail-button";
-        detailButton.textContent = "Details";
-        detailButton.addEventListener("click", () => loadWorkoutDetail(workout.id));
-        actionCell.appendChild(detailButton);
-        row.appendChild(actionCell);
-        rows.appendChild(row);
-      }
+      for (const workout of payload.items || []) feed.appendChild(createActivityCard(workout));
       const page = payload.page || { limit: pageSize, offset: state.workouts.offset, total: 0 };
       pageControls("workouts", page);
-      wrap.hidden = !payload.items || payload.items.length === 0;
+      feed.hidden = !payload.items || payload.items.length === 0;
       if (!payload.items || payload.items.length === 0) {
-        setMessage("workout-message", page.total ? "No workouts on this page." : "No workouts yet. Import a HealthExport file to get started.");
+        setMessage("workout-message", page.total ? "No activities on this page." : "No activities yet. Import a HealthExport file to get started.");
       } else {
         byId("workout-message").hidden = true;
         byId("workout-pagination").hidden = page.total <= page.limit;
       }
     } catch (error) {
       byId("workout-count").textContent = "Unavailable";
-      setMessage("workout-message", error instanceof Error ? error.message : "Could not load workouts.", true);
+      setMessage("workout-message", error instanceof Error ? error.message : "Could not load activities.", true);
     }
   };
 
