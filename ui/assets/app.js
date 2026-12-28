@@ -853,14 +853,6 @@
     byId("workout-pagination").hidden = true;
     setMessage("workout-message", "Loading activities…");
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(state.workouts.offset) });
-    if (state.filters.from) {
-      const from = new Date(state.filters.from + "T00:00:00");
-      params.set("from", from.toISOString());
-    }
-    if (state.filters.to) {
-      const to = new Date(state.filters.to + "T23:59:59.999");
-      params.set("to", to.toISOString());
-    }
     try {
       const payload = await requestJSON("/api/workouts?" + params.toString());
       const items = payload.items || [];
@@ -985,27 +977,8 @@
     byId("workout-detail-content").replaceChildren();
   });
 
-  byId("workout-filters").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const from = byId("filter-from").value;
-    const to = byId("filter-to").value;
-    if (from && to && to < from) {
-      setMessage("workout-message", "The end date must not be before the start date.", true);
-      return;
-    }
-    state.filters = { from, to };
-    state.workouts.offset = 0;
-    loadWorkouts();
-  });
-
   byId("export-workouts-csv").addEventListener("click", () => {
     const params = new URLSearchParams();
-    if (state.filters.from) {
-      params.set("from", new Date(state.filters.from + "T00:00:00").toISOString());
-    }
-    if (state.filters.to) {
-      params.set("to", new Date(state.filters.to + "T23:59:59.999").toISOString());
-    }
     const query = params.toString();
     window.location.assign("/api/workouts/export.csv" + (query ? "?" + query : ""));
   });
