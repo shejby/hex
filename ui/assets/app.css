@@ -404,3 +404,33 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px
   .update-confirmation-actions { flex-direction:column; }
   .update-confirmation-actions button { width:100%; }
 }
+
+
+/* Strava-inspired activity feed */
+.activity-feed { display:grid; gap:15px; }
+.activity-card { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(240px,.85fr); overflow:hidden; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:0 5px 20px rgba(27,49,37,.035); }
+.activity-card-main { min-width:0; padding:22px 23px 18px; }
+.activity-card-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.activity-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.activity-type { color:var(--green); font-size:10px; font-weight:750; letter-spacing:.09em; text-transform:uppercase; }
+.activity-date { color:var(--muted); font-size:11px; }
+.activity-card h3 { margin:13px 0 18px; color:var(--ink); font-size:21px; letter-spacing:-.035em; }
+.activity-card-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.activity-card-stat { min-width:0; display:grid; gap:5px; }
+.activity-card-stat strong { overflow-wrap:anywhere; color:var(--ink); font-size:clamp(15px,2vw,21px); font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:-.035em; }
+.activity-card-stat span { color:var(--muted); font-size:10px; }
+.activity-card-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; padding-top:13px; border-top:1px solid #edf0ec; color:var(--muted); font-size:10px; }
+.activity-open { min-height:32px; padding:0 11px; color:var(--green); background:#edf3ee; font-size:10px; }
+.activity-open:hover:not(:disabled) { color:#fff; background:var(--green); }
+.activity-route-preview { position:relative; display:grid; place-items:center; min-height:190px; overflow:hidden; background-color:#e9eee9; background-image:linear-gradient(28deg,transparent 48%,rgba(255,255,255,.7) 49%,rgba(255,255,255,.7) 50%,transparent 51%),linear-gradient(112deg,transparent 48%,rgba(255,255,255,.65) 49%,rgba(255,255,255,.65) 50%,transparent 51%); background-size:76px 76px,104px 104px; }
+.activity-route-preview svg { width:100%; height:100%; min-height:190px; padding:20px; }
+.activity-route-line { fill:none; stroke:#237b55; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.activity-route-start { fill:#fff; stroke:#237b55; stroke-width:3; vector-effect:non-scaling-stroke; }
+.activity-route-empty { max-width:190px; padding:0 20px; color:#77847b; font-size:11px; line-height:1.5; text-align:center; }
+@media (max-width:700px) {
+ .activity-card { grid-template-columns:1fr; }
+ .activity-card-main { padding:18px 17px 15px; }
+ .activity-card h3 { margin:11px 0 15px; font-size:19px; }
+ .activity-route-preview { min-height:145px; }
+ .activity-route-preview svg { min-height:145px; }
+}
